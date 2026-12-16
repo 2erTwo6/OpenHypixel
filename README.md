@@ -61,3 +61,12 @@ Use the compass or the NPCs in the lobby to join a game. Settings are in `run/pl
 - **"Java 8 not found":** install Java 8 from the link above, or set `JAVA8_HOME` to its folder.
 - **Build failed:** make sure Java 17+ is installed and is the `java` on your PATH (`java -version`).
 - **Can't connect:** use Minecraft **1.8.9** and join `localhost` while the server window is open.
+
+## License
+
+This fork (with the anticheat removed) is released under **The Unlicense** — see [LICENSE](LICENSE).
+It is a fork of [discursion/hypixel2020](https://github.com/discursion/hypixel2020), which is
+licensed under the **MIT License**; the original copyright and permission notice is kept in
+[LICENSE-MIT](LICENSE-MIT) and remains in force for the portions derived from that project.
+The world files under `maps/` were designed by Hypixel's build team and are not covered by
+these licenses.
