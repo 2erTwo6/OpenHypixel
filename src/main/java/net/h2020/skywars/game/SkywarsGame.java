@@ -16,8 +16,6 @@ import net.h2020.api.game.events.GameKillEvent;
 import net.h2020.api.game.events.GameStateChangeEvent;
 import net.h2020.api.map.MapKeys;
 import net.h2020.api.map.MapTemplate;
-import net.h2020.api.watchdog.CheckType;
-import net.h2020.api.watchdog.WatchdogService;
 import net.h2020.skywars.SkywarsModule;
 import net.h2020.skywars.kit.Kit;
 import net.h2020.skywars.kit.KitMenu;
@@ -264,7 +262,6 @@ public final class SkywarsGame implements SkywarsView {
         names.put(u, p.getName());
         kills.put(u, 0);
 
-        exemptMoving(p, 4000);
         Location spawn = team.island.memberSpawn(slot);
         p.teleport(spawn);
         prepareWaiting(p);
@@ -496,7 +493,6 @@ public final class SkywarsGame implements SkywarsView {
             spectator.sendMessage(ChatColor.RED + "That player is no longer alive!");
             return;
         }
-        exemptMoving(spectator, 3000);
         spectator.teleport(t.getLocation());
         spectator.sendMessage(ChatColor.GRAY + "Teleported to " + coloredName(t));
     }
@@ -567,13 +563,11 @@ public final class SkywarsGame implements SkywarsView {
             if (preGame()) {
                 SkywarsTeam t = teamOf.get(u);
                 if (t != null && y < t.island.spawn.getY() - 3) {
-                    exemptMoving(p, 3000);
                     p.teleport(t.island.memberSpawn(slotOf(u)));
                 }
             } else if (alive.contains(u) && state == GameState.PLAYING) {
                 if (y < 0) eliminate(p, DeathCause.VOID, recentAttacker(p), false, false);
             } else if (y < 0) {
-                exemptMoving(p, 3000);
                 p.setFallDistance(0f);
                 p.teleport(spectatorSpawn);
             }
@@ -670,7 +664,6 @@ public final class SkywarsGame implements SkywarsView {
             for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
             module.selectedKit(p).apply(p, insane());
             fallProtect.put(u, protectUntil);
-            exemptMoving(p, 4000);
         }
         for (Island isl : islands) if (isl.cage != null) isl.cage.remove();
         cagesOpen = true;
@@ -810,7 +803,6 @@ public final class SkywarsGame implements SkywarsView {
         p.setFireTicks(0);
         p.setFallDistance(0f);
         p.setVelocity(new Vector(0, 0, 0));
-        exemptMoving(p, 60L * 60L * 1000L);
         p.setAllowFlight(true);
         p.setFlying(true);
         p.spigot().setCollidesWithEntities(false);
@@ -824,19 +816,6 @@ public final class SkywarsGame implements SkywarsView {
             else { q.showPlayer(p); p.showPlayer(q); }
         }
         giveSpectatorItems(p);
-    }
-
-    /** Watchdog removed (banned) this player: Hypixel's in-game notice, silent elimination. */
-    public void watchdogRemove(Player p) {
-        UUID u = p.getUniqueId();
-        if (!players.contains(u)) return;
-        for (Player q : players()) {
-            if (q.equals(p)) continue;
-            q.sendMessage(ChatColor.RED + "A player has been removed from your game.");
-            q.sendMessage(ChatColor.AQUA + "Use /report to continue helping out the server!");
-        }
-        alive.remove(u);
-        removePlayer(p);
     }
 
     /** Respawn path after a real (vanilla) death: turn the player into a spectator where they respawned. */
@@ -898,12 +877,6 @@ public final class SkywarsGame implements SkywarsView {
             sb.clearSidebar(p);
             if (type.teamSize > 1) sb.resetNametag(p);
         }
-    }
-
-    private void exemptMoving(Player p, long ms) {
-        WatchdogService wd = H2020.find(WatchdogService.class);
-        if (wd == null) return;
-        for (CheckType c : CheckType.values()) if (c.group == CheckType.Group.MOVING) wd.exempt(p, c, ms);
     }
 
     // =========================================================================================================

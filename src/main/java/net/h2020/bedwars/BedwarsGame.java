@@ -1545,16 +1545,6 @@ public final class BedwarsGame implements BedwarsView {
         Bukkit.getConsoleSender().sendMessage("[" + id + "] " + line);
     }
 
-    // =================================================================== watchdog
-
-    void watchdogRemoval(Player p) {
-        BwPlayer bp = data(p);
-        if (bp == null) return;
-        removePlayer(p, true);
-        broadcast(ChatColor.RED + "A player has been removed from your game.");
-        broadcast(ChatColor.AQUA + "Use /report to continue helping out the server!");
-    }
-
     // =================================================================== misc for listeners/gadgets
 
     boolean sameTeam(Player a, Player b) {

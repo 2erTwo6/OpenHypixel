@@ -3,7 +3,6 @@ rem Double-click to start the Hypixel 2020 test server (no Git Bash/WSL needed).
 rem Builds the plugin, installs it and the maps into run\, then runs Spigot 1.8.8 on Java 8.
 setlocal
 cd /d "%~dp0"
-
 echo Building plugin...
 call "%~dp0gradlew.bat" build -q
 if errorlevel 1 (

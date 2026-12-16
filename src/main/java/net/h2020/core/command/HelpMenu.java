@@ -14,7 +14,7 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 
 /**
  * In-game /help (replaces Bukkit's): every command of this server on clickable lines (click = put it in the chat box).
- * Players see the game commands; ops also see the recording/admin, bot and Watchdog tools.
+ * Players see the game commands; ops also see the recording/admin and bot tools.
  * /help 2 (or /help admin) shows the second page.
  */
 public final class HelpMenu implements Listener {
@@ -24,7 +24,6 @@ public final class HelpMenu implements Listener {
             {"/play solo_normal", "SkyWars Solo Normal (also solo_insane, teams_normal, teams_insane)"},
             {"/lobby", "Back to the lobby (aliases /l, /hub)"},
             {"/shout ", "Bed Wars: talk to every team in team modes"},
-            {"/report ", "Report a player to Watchdog (alias /wdr)"},
     };
 
     private static final String[][] ADMIN = {
@@ -34,7 +33,7 @@ public final class HelpMenu implements Listener {
             {"/h2020 join ", "Put a player or bot into a game: /h2020 join <player> <mode>"},
             {"/h2020 watch ", "Spectate a game: /h2020 watch <gameId>"},
             {"/h2020 fillspeed 1", "How fast bots fill lobbies (1 = Hypixel-like 20-60 s)"},
-            {"/h2020 cheaters 0", "Percent of queue bots that cheat (Watchdog bans them)"},
+            {"/h2020 cheaters 0", "Percent of queue bots that cheat"},
             {"/h2020 date today", "Scoreboard date: today's real date (or 2020, or MM/dd/yy)"},
             {"/h2020 rank ", "Set a rank: /h2020 rank <player> MVP_PLUS RED"},
             {"/h2020 bots 15", "Number of idle bots in the lobby"},
@@ -45,10 +44,6 @@ public final class HelpMenu implements Listener {
             {"/bot list", "All bots and what they are doing"},
             {"/bot look ", "One bot's aim, movement and state"},
             {"/bot remove ", "Remove a bot (or all)"},
-            {"/wd alerts", "Toggle Watchdog staff alerts"},
-            {"/wd vl ", "A player's Watchdog violation levels"},
-            {"/wd ban ", "Watchdog-ban a player"},
-            {"/wd announce", "Broadcast the [WATCHDOG ANNOUNCEMENT] now"},
     };
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -70,11 +65,11 @@ public final class HelpMenu implements Listener {
             s.sendMessage(ChatColor.GRAY + "Or use the " + ChatColor.GREEN + "compass" + ChatColor.GRAY + " / the NPCs in the lobby.");
             if (admin) {
                 section(s, "Recording & games (admin)", ADMIN);
-                line(s, "/help 2", ChatColor.AQUA + "Next page: bots & Watchdog tools", true);
+                line(s, "/help 2", ChatColor.AQUA + "Next page: bot tools", true);
             }
         } else {
-            s.sendMessage(ChatColor.YELLOW + "" + ChatColor.BOLD + "Hypixel 2020 " + ChatColor.GRAY + "- bots & Watchdog (page 2)");
-            section(s, "Bots & Watchdog (admin)", TOOLS);
+            s.sendMessage(ChatColor.YELLOW + "" + ChatColor.BOLD + "Hypixel 2020 " + ChatColor.GRAY + "- bot tools (page 2)");
+            section(s, "Bots (admin)", TOOLS);
             line(s, "/help", ChatColor.AQUA + "Back to page 1", true);
         }
         s.sendMessage(ChatColor.GOLD + "" + ChatColor.STRIKETHROUGH + "-----------------------------------------------------");

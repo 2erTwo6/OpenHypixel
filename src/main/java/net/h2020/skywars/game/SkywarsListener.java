@@ -1,7 +1,6 @@
 package net.h2020.skywars.game;
 
 import net.h2020.api.game.GameState;
-import net.h2020.api.watchdog.WatchdogBanEvent;
 import net.h2020.skywars.SkywarsModule;
 import net.h2020.skywars.kit.Kit;
 import net.h2020.skywars.kit.KitMenu;
@@ -56,19 +55,13 @@ public final class SkywarsListener implements Listener {
 
     private SkywarsGame game(Player p) { return p == null ? null : module.gameOf(p); }
 
-    // ------------------------------------------------------------------ connection / watchdog
+    // ------------------------------------------------------------------ connection
     @EventHandler(priority = EventPriority.LOW)
     public void onQuit(PlayerQuitEvent e) {
         SkywarsGame g = game(e.getPlayer());
         if (g != null) g.removePlayer(e.getPlayer());
         BotService bs = H2020.find(BotService.class);
         try { if (bs != null && bs.isBot(e.getPlayer())) module.forgetKit(e.getPlayer()); } catch (Throwable ignored) { }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onBan(WatchdogBanEvent e) {
-        SkywarsGame g = game(e.player());
-        if (g != null) g.watchdogRemove(e.player());
     }
 
     // ------------------------------------------------------------------ damage
