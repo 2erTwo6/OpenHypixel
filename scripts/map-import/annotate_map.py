@@ -1,4 +1,4 @@
-"""Turn a converted community map into a Hypixel2020 map template (world + map.yml).
+"""Turn a converted community map into an OpenHypixel map template (world + map.yml).
 
 Usage:
   python annotate_map.py bedwars <scan.json> <converted world dir> <out template dir> "<Map Name>"

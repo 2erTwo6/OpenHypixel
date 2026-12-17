@@ -1,9 +1,25 @@
-# Core owns this file; modules add their own sections (core:, maps:, watchdog:, bots:, bedwars:, skywars:).
-# Other modules keep their defaults in code and only read optional overrides from their own section.
+# OpenHypixel 1.0 configuration
+# Every comment in this file is English. Colour codes use & (e.g. &c for red).
+# Modules read their own sections as optional overrides; the values below are the defaults.
+
+# ---------------------------------------------------------------------------
+# Branding
+# Displayed server name and the addresses shown in the tab list, scoreboards, store GUI and ban screen.
+# Defaults keep the classic Hypixel look (www.hypixel.net, with the www. prefix). Change them freely, e.g.:
+#   server-name: "Hypixel.Today"
+#   server-address: "www.fakehypixel.net"
+#   store-address: "store.fakehypixel.net"
+# Tab templates support {SERVER}, {ADDRESS}, {STORE} and {server}, {address}, {store}.
+# ---------------------------------------------------------------------------
+branding:
+  server-name: "Hypixel"
+  server-address: "www.hypixel.net"
+  store-address: "store.hypixel.net"
 
 core:
-  # Date shown on every scoreboard: MM/dd/yy, or "today" for the real date. In-game: /h2020 date 07/14/20 | today | 2020
-  date: "07/14/20"
+  # Scoreboard date: "real" (today's date as MM/dd/yy), "2020" (summer 2020, 07/14/20) or an explicit MM/dd/yy string.
+  # In game: /openhypixel date real | 2020 | MM/dd/yy
+  date: "real"
 
   # Rank given to real players the first time they join (NONE, VIP, VIP_PLUS, MVP, MVP_PLUS, MVP_PLUS_PLUS, YOUTUBE, ADMIN)
   default-rank: MVP_PLUS
@@ -11,18 +27,23 @@ core:
   # Network level for new real players
   default-level: 87
 
-  tab:
-    header: "&bYou are playing on &e&lMC.HYPIXEL.NET"
-    footer: "&bRanks, Boosters & MORE! &c&lSTORE.HYPIXEL.NET"
+  # Prefix shown in front of real players' names only (chat, tab list, nametags). Bots never get it.
+  # The default is a red "* " like "* nopp".
+  real-player-prefix: "&c* "
 
-  # Colour codes use &. Lobby instance number shown on the main lobby scoreboard ("Lobby: #3") and how many lobbies the selector lists.
+  tab:
+    header: "&bYou are playing on &e&l{ADDRESS}"
+    footer: "&bRanks, Boosters & MORE! &c&l{STORE}"
+
+  # Lobby instance number shown on the main lobby scoreboard ("Lobby: #3") and how many lobbies the selector lists.
   lobby-number: 3
   lobby-count: 12
 
   # Idle bots spawned in each lobby (main, Bed Wars, SkyWars) on enable. The bots-ai module gives them brains.
+  # 0 = no lobby bots. Also controlled by bots.enabled and bots.only-during-game below.
   lobby-bots: 15
 
-  # Show Hypixel-sized player counts (e.g. "41,233 Players") instead of the real ones on NPCs, menus and scoreboards.
+  # Legacy alias for players.count-mode: fake. Kept for compatibility; prefer the players section below.
   fake-player-counts: false
 
   # Bot-only games that run in the background so the network feels alive (0 = off).
@@ -46,17 +67,17 @@ core:
     # Chance that a bot leaves the game early after its final death / elimination.
     leave-after-elimination: 0.7
 
-  # Game-mode NPCs. Positions are saved here by /h2020 npc <id> (stand where it should be).
+  # Game-mode NPCs. Positions are saved here by /openhypixel npc <id> (stand where it should be).
   # Skin usernames are fetched from Mojang at startup (empty = borrow a random bot skin).
   npc-skins:
     bedwars: ""
     skywars: ""
   npc-positions: {}
 
-  # Players joining from this machine (localhost) are made op automatically, so you can use /h2020 right away.
+  # Players joining from this machine (localhost) are made op automatically, so you can use /openhypixel right away.
   op-local-players: true
 
-  # Melee knockback between players, tuned toward Hypixel 2020 (a little lower and shorter than vanilla 1.8).
+  # Melee knockback between players, tuned toward Hypixel (a little lower and shorter than vanilla 1.8).
   # Vanilla 1.8 is: friction 2.0, horizontal 0.4, vertical 0.4, vertical-limit 0.4, extra-horizontal 0.5,
   # extra-vertical 0.1. "extra" is the sprint-hit / Knockback enchant bonus. enabled: false = vanilla.
   knockback:
@@ -68,24 +89,209 @@ core:
     extra-horizontal: 0.45
     extra-vertical: 0.085
 
+# ---------------------------------------------------------------------------
+# Player counts shown on NPCs, menus and scoreboards.
+#   count-mode: dynamic  real online count (dynamic)
+#               fixed    always show fixed-count (e.g. 20000)
+#               fake     Hypixel-sized fake network count (fake-count, with small drift) + online players
+# In game: /openhypixel countmode <fixed|dynamic|fake> [count]
+# ---------------------------------------------------------------------------
+players:
+  count-mode: dynamic
+  fixed-count: 20000
+  fake-count: 98500
+
+# ---------------------------------------------------------------------------
+# Bots (1.8.8 virtual NMS clients with AI).
+#   enabled: false           no bots are spawned anywhere (queue filler, background games, lobby)
+#   only-during-game: true   bots only fill games while they run; no idle lobby bots
+#   max-players: 0           global cap of bots (0 = unlimited)
+#   name-format: "BOT_%s"    bot name template (%s is replaced by a number); "" = realistic names only
+#   cheater-percent: 0       percentage of bots spawned with a cheat profile (0-100)
+#   cheat-types: [...]       cheat profiles used for the percentage above
+# Section core.bot-fill.enabled also switches the game queue filler on/off.
+# ---------------------------------------------------------------------------
+bots:
+  enabled: true
+  only-during-game: false
+  name-format: "BOT_%s"
+  max-players: 0
+  cheater-percent: 0
+  cheat-types: [KILLAURA, REACH, AUTOCLICKER, FLY, SPEED, SCAFFOLD, VELOCITY, NOFALL, FASTPLACE]
+  # Optional skin overrides (defaults: fetch from Mojang, built-in sources).
+  fetchSkins: true
+
+# ---------------------------------------------------------------------------
+# Maps: rotation and per-map switch.
+#   rotation: true   prefer maps not currently waiting for the same mode (rotates through the pool)
+#   disabled: [...]  map names from the pool that are never picked
+# In game: /openhypixel rotation <on|off>
+# ---------------------------------------------------------------------------
+maps:
+  rotation: true
+  disabled: []
+
+# ---------------------------------------------------------------------------
+# Store GUI (/store): STORE.HYPIXEL.NET-style menu, every product and text is configurable.
+#   mode: real      purchases cost the listed currency (bw = Bed Wars coins, sw = SkyWars coins, none = free)
+#         infinite  free unlimited shopping (every product is free)
+# Each product supports: name, material, data, amount, slot (0-53), price, currency, description (lore lines),
+# commands (console: / player: prefixes, %player% placeholder), rank (optional rank granted), enabled.
+# In game: /store mode <real|infinite>
+# ---------------------------------------------------------------------------
+store:
+  title: "&e&lSERVER STORE"
+  mode: real
+  products:
+    vip:
+      name: "&a&lVIP"
+      material: GOLD_INGOT
+      data: 0
+      amount: 1
+      slot: 20
+      price: 50000
+      currency: bw
+      rank: VIP
+      enabled: true
+      description:
+        - "&7Unlock the VIP rank on the network."
+      commands: []
+    mvp_plus:
+      name: "&b&lMVP&c&l+"
+      material: DIAMOND
+      data: 0
+      amount: 1
+      slot: 22
+      price: 150000
+      currency: bw
+      rank: MVP_PLUS
+      enabled: true
+      description:
+        - "&7Unlock the MVP+ rank on the network."
+      commands: []
+    bedwars_coins:
+      name: "&aBed Wars Coins"
+      material: EMERALD
+      data: 0
+      amount: 10
+      slot: 29
+      price: 5000
+      currency: sw
+      rank: ""
+      enabled: true
+      description:
+        - "&7Exchange SkyWars coins for Bed Wars coins."
+      commands:
+        - "console:oh givecoins %player% bw 10000"
+    skywars_coins:
+      name: "&bSkyWars Coins"
+      material: DIAMOND
+      data: 0
+      amount: 10
+      slot: 31
+      price: 5000
+      currency: bw
+      rank: ""
+      enabled: true
+      description:
+        - "&7Exchange Bed Wars coins for SkyWars coins."
+      commands:
+        - "console:oh givecoins %player% sw 10000"
+    network_booster:
+      name: "&d&lNetwork Booster"
+      material: NETHER_STAR
+      data: 0
+      amount: 1
+      slot: 33
+      price: 25000
+      currency: bw
+      rank: ""
+      enabled: true
+      description:
+        - "&7Activate a Network Booster for everyone!"
+      commands: []
+    mystery_box:
+      name: "&6Mystery Box"
+      material: CHEST
+      data: 0
+      amount: 1
+      slot: 40
+      price: 2500
+      currency: bw
+      rank: ""
+      enabled: true
+      description:
+        - "&7A chance at exclusive cosmetics!"
+      commands: []
+
+# ---------------------------------------------------------------------------
+# ViaVersion soft compatibility (plugin.yml softdepend: ViaVersion).
+#   enabled: true   log whether ViaVersion is installed; 1.8.8 NMS checks stay active either way.
+# ---------------------------------------------------------------------------
+via:
+  enabled: true
+
+# ---------------------------------------------------------------------------
+# Anticheat
+#   Default profiles (players without a personal setting use these):
+#   lobby / game: list of profiles active in the lobby / inside games. Multiple profiles can be combined,
+#                 e.g. [hypixel2020, openhypixel].
+#   Every player has their OWN independent anticheat setting (lobby and game scope), stored in
+#   plugins/OpenHypixel/anticheat-players.yml. In game:
+#     /anticheat <mode[,mode...]>              set your own mode for the scope you are in
+#     /anticheat lobby|game <mode[,mode...]>   set your own lobby / game mode (reset = back to default)
+#     /anticheat reset                         clear your personal setting
+#   Admins (op or openhypixel.admin) additionally:
+#     /anticheat default <lobby|game> <modes>  change the server defaults
+#     /anticheat player <player> <lobby|game|auto> <modes|reset>  change another player's personal setting
+#     /anticheat ban <none|real> | health <on|off> | reload
+#   require-permission: true   players need openhypixel.anticheat (or admin) to change their own mode
+#                       false  every player may change their own mode without any permission
+#   Profiles:
+#     none          no checks at all (vanilla server behaviour, no anticheat)
+#     hypixel2020   built-in Watchdog 2020 profile: every check, legacy 2020 blind spots, no anti-knockback
+#     openhypixel   built-in strict 1.8.9-style profile: every check plus anti-knockback (VelocityCheck)
+#     vanilla       vanilla checks only (flight, creative flight, no fall); players may fly
+#     vanilla-edit  like vanilla, but flight is blocked exactly like the Hypixel2020 profile
+#     custom        only the checks listed in anticheat.custom.checks, with optional legacy gaps
+#   Modes are combined with "," or "+", e.g. "custom+openhypixel". "none" must be used alone.
+#   ban-mode: real   Watchdog bans and kicks are enforced (real bans)
+#             none   no bans and no kicks; cheaters are allowed to keep playing
+#   infinite-health: true keeps every player at full health and rescues them from the void
+# ---------------------------------------------------------------------------
+anticheat:
+  lobby: [hypixel2020]
+  game: [openhypixel]
+  require-permission: true
+  ban-mode: real
+  infinite-health: false
+  custom:
+    checks: [SURVIVALFLY, VELOCITY]
+    legacy-hover-gap: false
+    legacy-bhop-gap: false
+    legacy-velocity-gap: false
+    legacy-nofall-gap: false
+    legacy-crits-gap: false
+
 watchdog:
   # "[WD] Name failed ..." chat alerts for admins. Off by default; /wd alerts toggles them for yourself.
   staff-alerts: false
-  # The same alerts in the server console. Every flag is always written to plugins/Hypixel2020/watchdog.log.
+  # The same alerts in the server console. Every flag is always written to plugins/OpenHypixel/watchdog.log.
   console-alerts: false
   # Reach limit for ops/admins (0 = vanilla 3.0 like everyone). Lets the owner film long-reach Kill Aura hits.
   admin-reach-limit: 0
   movement:
     # Reproduce Hypixel's 2020 Watchdog blind spot for the "1/64 hover" fly (Y alternating +-1/16, ~2.15x sprint).
+    # (The hypixel2020 anticheat profile switches this on dynamically; these keys stay as static overrides.)
     legacy-2020-hover-gap: false
     # Reproduce its NCP-style bunnyhop allowance (jump up to 2.15x sprint, air ticks lose only 1/160 per tick).
     legacy-2020-bhop-gap: false
-    # Hypixel 2020 had no working anti-knockback check: 0/0 velocity went unpunished.
+    # Hypixel2020 had no working anti-knockback check: 0/0 velocity went unpunished.
     legacy-2020-velocity-gap: false
-    # Hypixel 2020 let the classic "Hypixel" NoFall through: one onGround=true each time ~2.5-3 blocks were fallen
+    # Hypixel2020 let the classic "Hypixel" NoFall through: one onGround=true each time ~2.5-3 blocks were fallen
     # resets the fall distance before it can damage. Constant onGround spoofs and denied landings stay caught.
     legacy-2020-nofall-gap: false
-    # Hypixel 2020 let "packet criticals" through: 2-3 extra position packets on the spot (a rise of <= 0.0625, then
+    # Hypixel2020 let "packet criticals" through: 2-3 extra position packets on the spot (a rise of <= 0.0625, then
     # a drop, onGround=false) right before the attack make vanilla crit. Only that burst, followed by its attack, is
     # accepted (Critical, SurvivalFly, NoFall, Timer, FlyingFrequency, MorePackets, PacketOrder); anything else is checked.
     legacy-2020-crits-gap: false

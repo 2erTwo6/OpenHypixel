@@ -1,72 +1,289 @@
-# Hypixel 2020
+# OpenHypixel 1.0
 
-# This will not receive updates or fixes, and is deprecated for a proper version you can view at https://discord.gg/rewound Developed by quite a few notable figures in the community such as Auth, Billionaire, Shadowocto, Trol
+**English** | [简体中文](README_zh.md)
 
-A recreation of Hypixel **SkyWars** and **Bed Wars** as they were in summer 2020, all in one Spigot plugin.
+An open-source, fully configurable recreation of **Bed Wars** and **SkyWars** as they were on Hypixel in summer 2020, packaged as a single plugin for **Paper 1.8.8** (Java 8).
 
-- **Lightweight.** About 140 MB on disk after building, and about 1.6 GB of RAM and 1.2 CPU cores with around 80 bots online, you are able to host it locally.
-- **20 maps from 2020** for SkyWars and Bed Wars are included. The real Hypixel lobby is not.
-- **Made in about 1–2 hours with Claude.**
+OpenHypixel is a fork of [discursion/hypixel2020](https://github.com/discursion/hypixel2020). It keeps the 2020 game recreation, the 1.8.8 virtual-client bots and the built-in Watchdog anticheat, and rebuilds the rest around configuration: server branding, addresses, messages, player counts, bots, maps, the store GUI and anticheat profiles can all be changed without editing code.
+
+- **One plugin, no dependencies.** Drop `OpenHypixel.jar` into `plugins/` and start Paper 1.8.8 on Java 8. No external anticheat, economy, permissions or optimization plugins are required.
+- **20 maps included.** Solo, Doubles, 3v3v3v3 and 4v4v4v4 Bed Wars maps plus Solo and Teams SkyWars maps are bundled under `maps/`. Lobby worlds are generated on first start.
+- **Human-like bots.** Every bot is an emulated 1.8.8 server-side client with its own aim, CPS, bridging, looting, chat and optional cheat profile.
+
+> Not affiliated with Hypixel Inc. or Mojang AB. Hypixel, Minecraft and related names are trademarks of their respective owners.
 
 ## Features
 
-- **Bed Wars:** Solo, Doubles, 3v3v3v3 and 4v4v4v4. Includes the item shop, team upgrades and traps,
-  generators, beds, bed bugs and dream defenders, fireballs/TNT/bridge eggs, `/shout`,
-  using mid-2020 (v1.6) prices.
-- **SkyWars:** Solo/Teams, Normal/Insane. Includes cages, kits, loot tables, refills, Doom/end phases and
-  spectators.
-- **Bots:** each bot is a perfectly emulated serverside player. Bots have human-like aim and CPS,
-  bridging styles, looting, chat, and 2020-style names and skins. A configurable share of bots can cheat.
-- **No anticheat:** the Watchdog module and its `/wd` and `/report` commands are removed, so nothing is
-  logged, kicked or banned for cheating.
+### Bed Wars
 
-## What you need
+Solo, Doubles, 3v3v3v3 and 4v4v4v4. Item shop, team upgrades and traps, generators, beds, bed bugs and dream defenders, fireballs, TNT and bridge eggs, `/shout`, and mid-2020 (v1.6) prices.
 
-- **Java 17 or newer**, to build the plugin: [download](https://adoptium.net/temurin/releases/?version=21)
-- **Java 8**, to run the server: [download](https://adoptium.net/temurin/releases/?version=8)
+### SkyWars
 
-## How to run it
+Solo and Teams, Normal and Insane. Cages, kits, loot tables, refills, Doom/end phases and spectators.
 
-The easiest way: paste this repo's link into Claude and tell it to set it up for you. Or do it yourself:
+### Bots and player counts
 
-1. **Download** this repo (green **Code** button → **Download ZIP**, then unzip it) or `git clone` it.
-2. **Start the server:**
+- Bots are real 1.8.8 virtual players with AI: they queue for games, fight, loot, bridge, chat and can use cheat profiles (Kill Aura, Reach, Auto Clicker, Fly, Speed, Scaffold, Velocity, NoFall, Fast Place).
+- Bot count, queue-fill speed, cheater percentage and name format are configurable (`bots.name-format`, default `BOT_%s`).
+- Real players are marked with a red `*` prefix in the tab list, chat and nametags; bots never get it.
+- Network player counts on NPCs, menus and scoreboards support three modes: `dynamic` (real online count), `fixed` (a constant number) and `fake` (a Hypixel-sized count with slight drift).
+
+### Built-in Watchdog anticheat
+
+The Watchdog module is a full packet-level anticheat written for 1.8.8, with movement, combat, block, inventory and packet checks. It is entirely built in — **no third-party anticheat is supported** (no AAC/ACA/ACC, GrimAC or NoCheatPlus integration).
+
+Every player has their **own** anticheat setting (separate lobby and game scopes), stored in `plugins/OpenHypixel/anticheat-players.yml`. Multiple profiles can be combined. Available profiles:
+
+| Profile | Behaviour |
+|---|---|
+| `none` | No checks at all (plain server behaviour). Players may fly. |
+| `hypixel2020` | 2020 Watchdog profile: every check, the legacy 2020 blind spots, no anti-knockback. |
+| `openhypixel` | Strict 1.8.9-style profile: every check plus anti-knockback (`VelocityCheck`). |
+| `vanilla` | Vanilla checks only (flight, creative flight, no-fall); players may fly. |
+| `vanilla-edit` | Like `vanilla`, but flight is blocked. |
+| `custom` | Only the checks enabled in `anticheat.custom.checks`, with optional legacy gaps. |
+
+Also configurable: server default profiles for lobby and game, `anticheat.require-permission` (whether players need `openhypixel.anticheat` to change their own mode), `ban-mode: real|none` (enforce bans/kicks or let cheaters keep playing) and `infinite-health` (keep players at full health and rescue them from the void).
+
+### Store GUI
+
+`/store` opens a fully configurable menu. In `real` mode products cost the configured currency (Bed Wars coins, SkyWars coins or free); in `infinite` mode everything is free. Each product's name, icon, slot, price, description, granted rank and console/player commands are defined in `config.yml`.
+
+### Full configuration
+
+Everything in `plugins/OpenHypixel/config.yml`:
+
+- **Branding** — server name, server address and store address. Defaults are `www.hypixel.net` and `store.hypixel.net`; change them to anything, e.g. `www.fakehypixel.net` and `store.fakehypixel.net`.
+- **Tab list** — header/footer templates with `{SERVER}`, `{ADDRESS}`, `{STORE}` placeholders; real players get the red `*` prefix everywhere, bots do not.
+- **Scoreboard date** — `real` (today, `MM/dd/yy`), `2020` (summer 2020) or any explicit `MM/dd/yy`.
+- **Maps** — rotation and per-map disabling via `maps.rotation` / `maps.disabled`.
+- **Bots** — enable/disable, name format, global cap, cheater percentage, lobby bot count, queue fill speed, background games, bot churn on game end.
+- **Player counts** — `players.count-mode: dynamic|fixed|fake`.
+- **Knockback, ranks, lobby settings, NPC skins and positions**, and more.
+
+## Requirements
+
+| Purpose | Runtime |
+|---|---|
+| Running the server | **Java 8** (required; the plugin is compiled to Java 8 bytecode and Paper 1.8.8 targets Java 8) |
+| Building the plugin | JDK 17 or newer with Gradle 9 (the build targets Java 8 bytecode) |
+| Server | **Paper 1.8.8** (tested with build 445), or Spigot 1.8.8 |
+| Client | Minecraft 1.8.9 recommended (ViaVersion is optional, see below) |
+
+## Quick start
+
+1. **Get the project**
+
+   Download the latest release or clone the repository.
+
+2. **Add a server jar**
+
+   Put a Paper 1.8.8 server jar at `run/paper-1.8.8-445.jar` (or `run/spigot-1.8.8.jar`). The start script uses Paper when present and never downloads a server jar for you.
+
+3. **Start the server**
+
    - **Windows:** double-click `start-server.bat`.
-   - **Mac / Linux:** run `bash start-server.sh` in the project folder.
-3. **Accept the Minecraft EULA** when it asks (type `y`). This only happens the first time.
-4. **Wait** until the window says `Done`. The first start takes a minute or two.
-5. **Join** `localhost` in Minecraft 1.8.9. You're made admin automatically.
+   - **Linux / macOS:** run `bash start-server.sh`.
 
-To stop the server, type `stop` in its window.
+   On each start the script:
+
+   - reuses `build/libs/OpenHypixel.jar` when it is newer than the sources, otherwise builds it with Gradle;
+   - copies the plugin to `run/plugins/OpenHypixel.jar` (the **only** plugin it installs) and bundles the maps;
+   - on first start, writes `run/server.properties` from `server-defaults/server.properties` (offline mode, `allow-flight=true`, RCON enabled with a random password) and accepts the EULA after you confirm;
+   - locates a **Java 8** runtime and launches Paper 1.8.8.
+
+4. **Accept the Minecraft EULA** when prompted the first time (type `y`).
+
+5. **Join `localhost`** in Minecraft 1.8.9. Players connecting from the same machine are made OP automatically (`core.op-local-players: true`), so `/openhypixel` works immediately.
+
+To stop the server, type `stop` in its console.
+
+### Java 8 selection
+
+`start-server.bat` and `start-server.sh` only accept Java 8 (other versions are skipped). They search, in order:
+
+1. `OPENHYPIXEL_JAVA` — full path to a Java 8 `java.exe` / `java` binary;
+2. `.tools/jdk*` inside the project folder (e.g. a folder or link named `.tools/jdk8`);
+3. the usual Java 8 install folders (Zulu 8, Eclipse Adoptium/Temurin 8, AdoptOpenJDK 8, Oracle `jdk1.8*`, BellSoft Liberica 8, Microsoft OpenJDK 8, `~/.jdks/*8*` on Windows; `/usr/lib/jvm/*8*` and `/usr/libexec/java_home -v 1.8` on Linux/macOS);
+4. `JAVA_HOME` and `java` on `PATH`, **only if** they are Java 8.
+
+No machine-specific paths are hard-coded. Extra JVM flags can be passed through `OPENHYPIXEL_JVM_OPTS` (defaults: `-Xms2G -Xmx4G -XX:+UseG1GC`).
+
+### Building manually
+
+```bash
+gradle build            # or ./gradlew build
+# -> build/libs/OpenHypixel.jar
+```
+
+The build requires a JDK 17+ to run Gradle and compiles with `options.release = 8`.
+
+### Optional plugins
+
+OpenHypixel runs completely on its own. If you install **ViaVersion** separately, OpenHypixel detects it (`softdepend: ViaVersion`) and legacy protocol support works alongside the native 1.8.8 checks. No third-party plugin is bundled or required.
 
 ## Commands
 
-Use the compass or the NPCs in the lobby to join a game. Settings are in `run/plugins/Hypixel2020/config.yml`.
+Use the compass or the NPCs in the lobby to join games. `/help` shows clickable commands in game; `/help 2` shows the admin/bot page.
 
-| Command | What it does |
+| Command | Description |
 |---|---|
-| `/play <mode>` | Join a game: `solo_normal`, `solo_insane`, `teams_normal`, `teams_insane`, `bedwars_eight_one`, `bedwars_eight_two`, `bedwars_four_three`, `bedwars_four_four` |
-| `/lobby` | Back to the lobby |
-| `/h2020 create <mode> [map]` | Start a game on a specific map |
-| `/h2020 games` / `/h2020 watch <id>` | List games / spectate one |
-| `/h2020 fillspeed <x>` | How fast bots fill games (1 = real 2020 queue times) |
-| `/h2020 cheaters <percent>` | Share of bots that cheat |
-| `/h2020 rank <player> <rank> [color]` | Set a rank, e.g. `/h2020 rank YourName MVP_PLUS RED` |
-| `/h2020 date today` | Show today's date on scoreboards instead of a 2020 one |
-| `/bot spawn [name] [cheat]` / `/bot list` | Spawn a bot / see what every bot is doing |
+| `/play bedwars_eight_one` | Bed Wars Solo (also `bedwars_eight_two`, `bedwars_four_three`, `bedwars_four_four`) |
+| `/play solo_normal` | SkyWars Solo Normal (also `solo_insane`, `teams_normal`, `teams_insane`) |
+| `/lobby` | Return to the lobby (aliases `/l`, `/hub`) |
+| `/shout <message>` | Bed Wars team-mode shout chat |
+| `/store` | Open the server store GUI (alias `/shopgui`) |
+| `/report <player>` | Report a player to Watchdog (aliases `/wdr`, `/watchdogreport`) |
+| `/anticheat` | Show or switch your personal anticheat profile |
+| `/help` / `/help 2` | Clickable command list / bots & Watchdog tools |
 
+### Admin and recording commands
+
+Requires OP or `openhypixel.admin`.
+
+| Command | Description |
+|---|---|
+| `/openhypixel games` | List running games with IDs and maps |
+| `/openhypixel create <mode> [map]` | Start a game on a chosen map |
+| `/openhypixel bots <count> [main\|bedwars\|skywars]` | Spawn/remove idle bots in a lobby |
+| `/openhypixel start` | Fill a waiting game with bots so it starts now |
+| `/openhypixel join <player> <mode>` | Queue a player or bot into a game mode |
+| `/openhypixel watch <gameId>` | Spectate a game |
+| `/openhypixel npc <id>` | Move a lobby game-mode NPC to your position |
+| `/openhypixel fillspeed <x>` | Bot queue fill speed (1 = 20–60 s like 2020) |
+| `/openhypixel cheaters <percent>` | Percentage of queue bots that cheat |
+| `/openhypixel bots <count>` | Number of idle lobby bots (0 = none) |
+| `/openhypixel countmode <fixed\|dynamic\|fake> [count]` | Player count mode shown on NPCs, menus and scoreboards |
+| `/openhypixel date <real\|2020\|MM/dd/yy>` | Scoreboard date |
+| `/openhypixel rank <player> <rank> [color]` | Set a player's rank |
+| `/openhypixel rotation <on\|off>` | Map rotation |
+| `/openhypixel banmode <real\|none>` | Watchdog ban/kick enforcement |
+| `/openhypixel health <on\|off>` | Infinite health toggle |
+| `/openhypixel reload` | Reload the configuration |
+| `/bot spawn [name] [cheat]` / `/bot list` / `/bot look <name>` / `/bot remove <name\|all>` | Bot tools |
+| `/wd alerts` / `/wd vl <player>` / `/wd ban <player>` / `/wd announce` | Watchdog staff tools |
+| `/store mode <real\|infinite>` | Switch the store shopping mode |
+
+### Anticheat commands
+
+Personal settings (every player, `openhypixel.anticheat` required only when `anticheat.require-permission: true`):
+
+| Command | Description |
+|---|---|
+| `/anticheat` | Show the profile(s) active for your current scope |
+| `/anticheat <mode[,mode...]>` | Set your own profile(s) for the scope you are in (lobby or game) |
+| `/anticheat lobby <modes>` / `/anticheat game <modes>` | Set your own lobby / game profile(s) |
+| `/anticheat reset` | Clear your personal setting and fall back to the server default |
+
+Admin subcommands (OP or `openhypixel.admin`):
+
+| Command | Description |
+|---|---|
+| `/anticheat default <lobby\|game> <modes>` | Change the server default profiles |
+| `/anticheat player <player> <lobby\|game\|auto> <modes\|reset>` | Change another player's personal setting |
+| `/anticheat ban <none\|real>` | Ban enforcement mode |
+| `/anticheat health <on\|off>` | Infinite health |
+| `/anticheat reload` | Reload the anticheat defaults and personal settings from disk |
+
+Modes are combined with `,` or `+` (e.g. `custom+openhypixel`); `none` must be used alone. Unknown third-party anticheat modes are rejected.
+
+## Configuration
+
+The first start writes `plugins/OpenHypixel/config.yml` with full English comments. Existing files are never overwritten by updates. Main sections:
+
+```yaml
+branding:
+  server-name: "Hypixel"
+  server-address: "www.hypixel.net"
+  store-address: "store.hypixel.net"
+
+core:
+  date: "real"                  # real | 2020 | MM/dd/yy
+  real-player-prefix: "&c* "    # shown on real players only, never on bots
+  tab:
+    header: "&bYou are playing on &e&l{ADDRESS}"
+    footer: "&bRanks, Boosters & MORE! &c&l{STORE}"
+
+players:
+  count-mode: dynamic             # dynamic | fixed | fake
+  fixed-count: 20000
+  fake-count: 98500
+
+bots:
+  enabled: true
+  only-during-game: false
+  name-format: "BOT_%s"           # "" = realistic names only
+  max-players: 0                  # 0 = unlimited
+  cheater-percent: 0
+
+maps:
+  rotation: true
+  disabled: []
+
+store:
+  mode: real                      # real | infinite
+
+via:
+  enabled: true
+
+anticheat:
+  lobby: [hypixel2020]
+  game: [openhypixel]
+  require-permission: true
+  ban-mode: real                  # real | none
+  infinite-health: false
+```
+
+To rebrand the server, for example:
+
+```yaml
+branding:
+  server-name: "Hypixel.Today"
+  server-address: "www.fakehypixel.net"
+  store-address: "store.fakehypixel.net"
+```
+
+## Files and folders
+
+| Path | Purpose |
+|---|---|
+| `src/main/java/net/openhypixel/` | Plugin source (core, lobby, games, bots, maps, watchdog, store) |
+| `src/main/resources/config.yml` | Default configuration with English comments |
+| `src/main/resources/plugin.yml` | Plugin descriptor and commands |
+| `maps/` | Bundled Bed Wars and SkyWars maps |
+| `server-defaults/` | Default `server.properties` and `spigot.yml` used on first start |
+| `start-server.bat` / `start-server.sh` | Build-if-needed, install and launch Paper 1.8.8 on Java 8 |
+| `run/` | Server directory created locally (ignored by Git): server jar, worlds, `plugins/OpenHypixel/` data |
+| `scripts/` | Optional helper scripts (map import, RCON) |
+
+Runtime data in `run/plugins/OpenHypixel/`:
+
+- `config.yml` — main configuration
+- `anticheat-players.yml` — per-player anticheat settings
+- `profiles.yml`, `pvp-stats.yml` — player profiles and stats
+- `watchdog.log` — every anticheat flag
+- `lobby-npcs.yml`, `skins.json`, `maps/` — lobby NPCs and installed maps
+
+## Server defaults
+
+`server-defaults/server.properties` is used only when `run/server.properties` does not exist:
+
+- `online-mode=false` — offline mode, intended for local play, bots and LAN testing; set `online-mode=true` before exposing the server publicly;
+- `allow-flight=true` — required so anticheat mode changes and lobby flight do not kick players;
+- RCON enabled on port 25575 with a random password generated by the start script (used by `scripts/rcon.py`);
+- flat world, no Nether, 200 slots, view distance 8.
 
 ## Troubleshooting
 
-- **"Java 8 not found":** install Java 8 from the link above, or set `JAVA8_HOME` to its folder.
-- **Build failed:** make sure Java 17+ is installed and is the `java` on your PATH (`java -version`).
-- **Can't connect:** use Minecraft **1.8.9** and join `localhost` while the server window is open.
+- **"Java 8 was not found":** install a Java 8 JDK and point `OPENHYPIXEL_JAVA` at its `java`/`java.exe`, or place it under `.tools/jdk8`. The scripts intentionally refuse Java 9+.
+- **Gradle build failed:** building needs JDK 17+ and Gradle 9 (`gradle --version`). `start-server` still launches the server on Java 8.
+- **"Server jar not found":** put `paper-1.8.8-445.jar` (or `spigot-1.8.8.jar`) in `run/`.
+- **Can't connect:** use a Minecraft 1.8.9 client and join `localhost` while the server console shows `Done`.
+- **Anticheat kicks you:** check your personal profile with `/anticheat`, or switch to `none` / `vanilla` (which allow flight). Server default profiles are in `config.yml` under `anticheat.lobby` and `anticheat.game`.
 
-## License
+## Credits and license
 
-This fork (with the anticheat removed) is released under **The Unlicense** — see [LICENSE](LICENSE).
-It is a fork of [discursion/hypixel2020](https://github.com/discursion/hypixel2020), which is
-licensed under the **MIT License**; the original copyright and permission notice is kept in
-[LICENSE-MIT](LICENSE-MIT) and remains in force for the portions derived from that project.
-The world files under `maps/` were designed by Hypixel's build team and are not covered by
-these licenses.
+OpenHypixel is a fork of [discursion/hypixel2020](https://github.com/discursion/hypixel2020) (MIT License). The original copyright and permission notice is preserved in [LICENSE-MIT](LICENSE-MIT).
+
+This project's own code and documentation are released into the public domain under **The Unlicense** — see [LICENSE](LICENSE). The world files under `maps/` were built by Hypixel's build team and are not covered by these licenses; Hypixel's names, trademarks, map and game designs, Minecraft/Mojang assets and the Paper/Spigot server are excluded as well.

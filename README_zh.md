@@ -1,0 +1,288 @@
+# OpenHypixel 1.0
+
+[English](README.md) | **简体中文**
+
+一个开源、全配置化的 **Bed Wars** 与 **SkyWars** 复刻项目，还原 2020 年夏季 Hypixel 的玩法，以单个插件的形式运行在 **Paper 1.8.8**（Java 8）上。
+
+OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixel2020) 分支开发，保留 2020 年的游戏复刻、1.8.8 虚拟客户端 Bot 与内置 Watchdog 反作弊，并围绕配置化进行了重构：服务器品牌、地址、消息、玩家数量、Bot、地图、商店 GUI 和反作弊配置都可以在不修改代码的情况下调整。
+
+- **单个插件，无外部依赖。** 只需把 `OpenHypixel.jar` 放进 `plugins/`，在 Java 8 上启动 Paper 1.8.8 即可。不需要额外的反作弊、经济、权限或优化插件。
+- **内置 20 张地图。** `maps/` 目录包含 Bed Wars 单挑、双人、3v3v3v3、4v4v4v4 以及 SkyWars 单人和团队地图。大厅世界会在首次启动时自动生成。
+- **拟人化 Bot。** 每个 Bot 都是模拟的 1.8.8 服务端客户端，拥有独立的瞄准、CPS、搭桥、搜刮、聊天行为和可选的作弊配置。
+
+> 本项目与 Hypixel Inc. 及 Mojang AB 无关。Hypixel、Minecraft 及相关名称归各自权利人所有。
+
+## 功能特性
+
+### Bed Wars
+
+支持单挑（Solo）、双人（Doubles）、3v3v3v3 和 4v4v4v4。包含物品商店、团队升级与陷阱、资源生成点、床、蠹虫与梦境守卫、火球、TNT、搭桥蛋、`/shout`，以及 2020 年中期（v1.6）的价格。
+
+### SkyWars
+
+支持单人与团队、普通（Normal）与疯狂（Insane）模式。包含笼子、职业（Kits）、战利品表、补给（Refills）、末日/终局阶段以及观战。
+
+### Bot 与玩家数量
+
+- Bot 是真正的 1.8.8 虚拟玩家，具备 AI：会排队进入对局、战斗、搜刮、搭桥、聊天，并可使用作弊配置（Kill Aura、Reach、Auto Clicker、Fly、Speed、Scaffold、Velocity、NoFall、Fast Place）。
+- Bot 数量、排队填充速度、作弊比例和名称格式均可配置（`bots.name-format`，默认 `BOT_%s`）。
+- 真实玩家在 Tab 列表、聊天和头顶名称前会带有红色 `*` 前缀；Bot 永远不会带此前缀。
+- NPC、菜单和计分板上的网络玩家数量支持三种模式：`dynamic`（真实在线人数）、`fixed`（固定数值）、`fake`（接近 Hypixel 规模的模拟人数，带轻微浮动）。
+
+### 内置 Watchdog 反作弊
+
+Watchdog 模块是专为 1.8.8 编写的完整数据包级反作弊，包含移动、战斗、方块、背包和封包检查。全部内置——**不支持任何第三方反作弊**（不集成 AAC/ACA/ACC、GrimAC 或 NoCheatPlus）。
+
+每个玩家都有**独立**的反作弊设置（大厅与对局两个作用域互不影响），保存在 `plugins/OpenHypixel/anticheat-players.yml`。多个配置可以组合使用。可用配置如下：
+
+| 配置 | 行为 |
+|---|---|
+| `none` | 完全不检查（纯服务器原版行为），允许飞行。 |
+| `hypixel2020` | 2020 年 Watchdog 配置：启用全部检查、保留 2020 年旧版盲区、无反击退检查。 |
+| `openhypixel` | 严格的 1.8.9 风格配置：启用全部检查并包含反击退（`VelocityCheck`）。 |
+| `vanilla` | 仅原版检查（飞行、创造飞行、NoFall）；允许玩家飞行。 |
+| `vanilla-edit` | 类似 `vanilla`，但禁止飞行。 |
+| `custom` | 仅启用 `anticheat.custom.checks` 中列出的检查，并可选开启旧版盲区。 |
+
+其他可配置项：大厅与对局的默认配置、`anticheat.require-permission`（玩家更改自己的模式是否需要 `openhypixel.anticheat` 权限）、`ban-mode: real|none`（是否执行封禁/踢出，或允许作弊者继续游玩）、`infinite-health`（保持满血并将玩家从虚空救回）。
+
+### 商店 GUI
+
+`/store` 打开一个完全可配置的菜单。`real` 模式下商品需要消耗配置的货币（Bed Wars 金币、SkyWars 金币或免费）；`infinite` 模式下全部免费。每个商品的名称、图标、槽位、价格、描述、授予的权限组以及控制台/玩家命令都在 `config.yml` 中定义。
+
+### 全配置化
+
+所有配置都在 `plugins/OpenHypixel/config.yml` 中：
+
+- **品牌** —— 服务器名称、服务器地址和商店地址。默认为 `www.hypixel.net` 和 `store.hypixel.net`，可任意修改，例如 `www.fakehypixel.net` 和 `store.fakehypixel.net`。
+- **Tab 列表** —— 页眉/页脚模板支持 `{SERVER}`、`{ADDRESS}`、`{STORE}` 占位符；真实玩家处处带红色 `*` 前缀，Bot 不带。
+- **计分板日期** —— `real`（当天日期，`MM/dd/yy`）、`2020`（2020 年夏季）或任意指定日期（`MM/dd/yy`）。
+- **地图** —— 通过 `maps.rotation` / `maps.disabled` 控制轮换和禁用指定地图。
+- **Bot** —— 开关、名称格式、全局上限、作弊比例、大厅 Bot 数量、排队填充速度、后台对局、对局结束后 Bot 去向。
+- **玩家数量** —— `players.count-mode: dynamic|fixed|fake`。
+- **击退、权限组、大厅设置、NPC 皮肤与位置**等。
+
+## 运行环境
+
+| 用途 | 版本要求 |
+|---|---|
+| 运行服务器 | **Java 8**（必需；插件编译为 Java 8 字节码，Paper 1.8.8 原生运行于 Java 8） |
+| 构建插件 | JDK 17 或更高版本 + Gradle 9（编译目标为 Java 8 字节码） |
+| 服务端 | **Paper 1.8.8**（已在 build 445 上测试）或 Spigot 1.8.8 |
+| 客户端 | 推荐 Minecraft 1.8.9（ViaVersion 为可选项，见下文） |
+
+## 快速开始
+
+1. **获取项目**
+
+   下载最新 Release，或克隆本仓库。
+
+2. **放入服务端 jar**
+
+   将 Paper 1.8.8 服务端 jar 放到 `run/paper-1.8.8-445.jar`（或 `run/spigot-1.8.8.jar`）。存在 Paper 时启动脚本会优先使用 Paper；脚本不会替你下载服务端 jar。
+
+3. **启动服务器**
+
+   - **Windows：** 双击 `start-server.bat`。
+   - **Linux / macOS：** 运行 `bash start-server.sh`。
+
+   每次启动时脚本会：
+
+   - 当 `build/libs/OpenHypixel.jar` 比源码新时直接复用，否则调用 Gradle 重新构建；
+   - 将插件复制为 `run/plugins/OpenHypixel.jar`（这是脚本安装的**唯一**插件）并部署地图；
+   - 首次启动时根据 `server-defaults/server.properties` 生成 `run/server.properties`（离线模式、`allow-flight=true`、RCON 开启并生成随机密码），并在你确认后写入 EULA 同意记录；
+   - 查找 **Java 8** 运行时并启动 Paper 1.8.8。
+
+4. **首次启动时同意 Minecraft EULA**（输入 `y`）。
+
+5. **用 Minecraft 1.8.9 加入 `localhost`。** 本机连接的玩家会自动获得 OP（`core.op-local-players: true`），可立即使用 `/openhypixel`。
+
+停止服务器：在控制台输入 `stop`。
+
+### Java 8 查找顺序
+
+`start-server.bat` 与 `start-server.sh` 只接受 Java 8（其他版本会被跳过），查找顺序为：
+
+1. `OPENHYPIXEL_JAVA` —— Java 8 的 `java.exe` / `java` 完整路径；
+2. 项目目录下的 `.tools/jdk*`（例如名为 `.tools/jdk8` 的目录或链接）；
+3. 常见的 Java 8 安装目录（Windows：Zulu 8、Eclipse Adoptium/Temurin 8、AdoptOpenJDK 8、Oracle `jdk1.8*`、BellSoft Liberica 8、Microsoft OpenJDK 8、`~/.jdks/*8*`；Linux/macOS：`/usr/lib/jvm/*8*` 与 `/usr/libexec/java_home -v 1.8`）；
+4. `JAVA_HOME` 和 `PATH` 上的 `java`，**仅当**它们指向 Java 8 时。
+
+脚本中没有硬编码任何本机路径。可通过 `OPENHYPIXEL_JVM_OPTS` 传入额外的 JVM 参数（默认：`-Xms2G -Xmx4G -XX:+UseG1GC`）。
+
+### 手动构建
+
+```bash
+gradle build            # 或 ./gradlew build
+# -> build/libs/OpenHypixel.jar
+```
+
+构建需要 JDK 17+ 运行 Gradle，编译选项为 `options.release = 8`。
+
+### 可选插件
+
+OpenHypixel 可以完全独立运行。如果你自行安装 **ViaVersion**，OpenHypixel 会自动检测（`softdepend: ViaVersion`），在保留原生 1.8.8 检查的同时支持旧版协议。本项目不捆绑也不要求任何第三方插件。
+
+## 命令
+
+在大厅中可使用指南针或 NPC 加入游戏。游戏内 `/help` 会显示可点击命令，`/help 2` 显示管理员/Bot 工具页。
+
+| 命令 | 说明 |
+|---|---|
+| `/play bedwars_eight_one` | Bed Wars 单挑（另有 `bedwars_eight_two`、`bedwars_four_three`、`bedwars_four_four`） |
+| `/play solo_normal` | SkyWars 单人普通（另有 `solo_insane`、`teams_normal`、`teams_insane`） |
+| `/lobby` | 返回大厅（别名 `/l`、`/hub`） |
+| `/shout <消息>` | Bed Wars 团队模式全体喊话 |
+| `/store` | 打开服务器商店 GUI（别名 `/shopgui`） |
+| `/report <玩家>` | 向 Watchdog 举报玩家（别名 `/wdr`、`/watchdogreport`） |
+| `/anticheat` | 查看或切换自己的反作弊配置 |
+| `/help` / `/help 2` | 可点击的命令列表 / Bot 与 Watchdog 工具 |
+
+### 管理员与录制命令
+
+需要 OP 或 `openhypixel.admin` 权限。
+
+| 命令 | 说明 |
+|---|---|
+| `/openhypixel games` | 列出正在运行的对局及其 ID 和地图 |
+| `/openhypixel create <mode> [map]` | 在指定地图上创建对局 |
+| `/openhypixel bots <count> [main\|bedwars\|skywars]` | 在大厅生成/移除空闲 Bot |
+| `/openhypixel start` | 用 Bot 填满等待中的对局使其立即开始 |
+| `/openhypixel join <player> <mode>` | 将玩家或 Bot 排入某个游戏模式 |
+| `/openhypixel watch <gameId>` | 观战一局游戏 |
+| `/openhypixel npc <id>` | 将大厅游戏模式 NPC 移动到你的位置 |
+| `/openhypixel fillspeed <x>` | Bot 排队填充速度（1 表示 2020 年的 20–60 秒） |
+| `/openhypixel cheaters <percent>` | 排队 Bot 中作弊者的百分比 |
+| `/openhypixel countmode <fixed\|dynamic\|fake> [count]` | NPC、菜单与计分板显示的玩家数量模式 |
+| `/openhypixel date <real\|2020\|MM/dd/yy>` | 计分板日期 |
+| `/openhypixel rank <player> <rank> [color]` | 设置玩家权限组 |
+| `/openhypixel rotation <on\|off>` | 地图轮换开关 |
+| `/openhypixel banmode <real\|none>` | Watchdog 封禁/踢出执行方式 |
+| `/openhypixel health <on\|off>` | 无限生命开关 |
+| `/openhypixel reload` | 重新加载配置 |
+| `/bot spawn [name] [cheat]` / `/bot list` / `/bot look <name>` / `/bot remove <name\|all>` | Bot 工具 |
+| `/wd alerts` / `/wd vl <player>` / `/wd ban <player>` / `/wd announce` | Watchdog 管理员工具 |
+| `/store mode <real\|infinite>` | 切换商店购物模式 |
+
+### 反作弊命令
+
+个人设置（所有玩家可用；仅当 `anticheat.require-permission: true` 时需要 `openhypixel.anticheat` 权限）：
+
+| 命令 | 说明 |
+|---|---|
+| `/anticheat` | 显示当前作用域生效的配置 |
+| `/anticheat <mode[,mode...]>` | 为自己当前所在作用域（大厅或对局）设置配置 |
+| `/anticheat lobby <modes>` / `/anticheat game <modes>` | 分别设置自己的大厅 / 对局配置 |
+| `/anticheat reset` | 清除个人设置，恢复使用服务器默认值 |
+
+管理员子命令（需要 OP 或 `openhypixel.admin`）：
+
+| 命令 | 说明 |
+|---|---|
+| `/anticheat default <lobby\|game> <modes>` | 修改服务器默认配置 |
+| `/anticheat player <player> <lobby\|game\|auto> <modes\|reset>` | 修改其他玩家的个人设置 |
+| `/anticheat ban <none\|real>` | 封禁执行模式 |
+| `/anticheat health <on\|off>` | 无限生命 |
+| `/anticheat reload` | 从磁盘重新加载反作弊默认值与个人设置 |
+
+多个模式可用 `,` 或 `+` 组合（例如 `custom+openhypixel`）；`none` 只能单独使用。未知的第三方反作弊模式会被拒绝。
+
+## 配置说明
+
+首次启动会生成带完整英文注释的 `plugins/OpenHypixel/config.yml`，更新插件不会覆盖已有文件。主要配置段：
+
+```yaml
+branding:
+  server-name: "Hypixel"
+  server-address: "www.hypixel.net"
+  store-address: "store.hypixel.net"
+
+core:
+  date: "real"                  # real | 2020 | MM/dd/yy
+  real-player-prefix: "&c* "    # 仅真实玩家显示，Bot 不显示
+  tab:
+    header: "&bYou are playing on &e&l{ADDRESS}"
+    footer: "&bRanks, Boosters & MORE! &c&l{STORE}"
+
+players:
+  count-mode: dynamic             # dynamic | fixed | fake
+  fixed-count: 20000
+  fake-count: 98500
+
+bots:
+  enabled: true
+  only-during-game: false
+  name-format: "BOT_%s"           # "" = 仅使用真实风格名字
+  max-players: 0                  # 0 = 不限制
+  cheater-percent: 0
+
+maps:
+  rotation: true
+  disabled: []
+
+store:
+  mode: real                      # real | infinite
+
+via:
+  enabled: true
+
+anticheat:
+  lobby: [hypixel2020]
+  game: [openhypixel]
+  require-permission: true
+  ban-mode: real                  # real | none
+  infinite-health: false
+```
+
+例如，修改服务器品牌：
+
+```yaml
+branding:
+  server-name: "Hypixel.Today"
+  server-address: "www.fakehypixel.net"
+  store-address: "store.fakehypixel.net"
+```
+
+## 文件与目录
+
+| 路径 | 用途 |
+|---|---|
+| `src/main/java/net/openhypixel/` | 插件源码（core、大厅、游戏、Bot、地图、watchdog、商店） |
+| `src/main/resources/config.yml` | 带英文注释的默认配置 |
+| `src/main/resources/plugin.yml` | 插件描述与命令定义 |
+| `maps/` | 内置 Bed Wars 与 SkyWars 地图 |
+| `server-defaults/` | 首次启动使用的默认 `server.properties` 与 `spigot.yml` |
+| `start-server.bat` / `start-server.sh` | 按需构建、安装并以 Java 8 启动 Paper 1.8.8 |
+| `run/` | 本地服务器目录（已被 Git 忽略）：服务端 jar、世界、`plugins/OpenHypixel/` 数据 |
+| `scripts/` | 可选辅助脚本（地图导入、RCON） |
+
+`run/plugins/OpenHypixel/` 中的运行时数据：
+
+- `config.yml` —— 主配置
+- `anticheat-players.yml` —— 每个玩家的反作弊设置
+- `profiles.yml`、`pvp-stats.yml` —— 玩家档案与统计
+- `watchdog.log` —— 所有反作弊标记日志
+- `lobby-npcs.yml`、`skins.json`、`maps/` —— 大厅 NPC 与已安装地图
+
+## 服务器默认设置
+
+`server-defaults/server.properties` 仅在 `run/server.properties` 不存在时使用：
+
+- `online-mode=false` —— 离线模式，适合本地游玩、Bot 和局域网测试；公网开放前请改为 `online-mode=true`；
+- `allow-flight=true` —— 确保切换反作弊模式或在大厅飞行时不会因飞行被踢出；
+- RCON 开启（端口 25575），启动脚本会生成随机密码（供 `scripts/rcon.py` 使用）；
+- 超平坦世界、关闭下界、200 人上限、视距 8。
+
+## 常见问题
+
+- **提示 “Java 8 was not found”：** 安装 Java 8 JDK，并将 `OPENHYPIXEL_JAVA` 指向其 `java`/`java.exe`，或将其放到 `.tools/jdk8`。脚本会有意拒绝 Java 9+。
+- **Gradle 构建失败：** 构建需要 JDK 17+ 和 Gradle 9（`gradle --version`）。启动服务器仍然使用 Java 8。
+- **提示 “Server jar not found”：** 请把 `paper-1.8.8-445.jar`（或 `spigot-1.8.8.jar`）放入 `run/`。
+- **无法连接：** 请使用 Minecraft 1.8.9 客户端，并等待控制台出现 `Done` 后加入 `localhost`。
+- **被反作弊踢出：** 用 `/anticheat` 查看自己的配置，或切换到允许飞行的 `none` / `vanilla`。服务器默认配置位于 `config.yml` 的 `anticheat.lobby` 与 `anticheat.game`。
+
+## 致谢与许可
+
+OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixel2020)（MIT License）开发，原始版权与许可声明保留在 [LICENSE-MIT](LICENSE-MIT) 中。
+
+本项目自身代码与文档以 **The Unlicense** 发布至公有领域——见 [LICENSE](LICENSE)。`maps/` 下的世界文件由 Hypixel 建筑团队制作，不在上述许可范围内；Hypixel 的名称、商标、地图与游戏设计、Minecraft/Mojang 资源以及 Paper/Spigot 服务端同样不在覆盖范围内。

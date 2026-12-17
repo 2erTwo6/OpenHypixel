@@ -2,8 +2,8 @@ plugins {
     id 'java'
 }
 
-group = 'net.h2020'
-version = '1.0.0'
+group = 'net.openhypixel'
+version = '1.0'
 
 repositories {
     mavenCentral()
@@ -17,7 +17,7 @@ dependencies {
     compileOnly 'org.spigotmc:spigot:1.8.8-R0.1-SNAPSHOT'
 }
 
-// Builds with whatever JDK runs Gradle (17+ for Gradle 9) and targets Java 8, which the server runs on.
+// Builds with whatever JDK runs Gradle (17+ for Gradle 9) and targets Java 8 bytecode so the plugin also loads on older runtimes.
 tasks.withType(JavaCompile).configureEach {
     options.release = 8
     options.encoding = 'UTF-8'
@@ -25,5 +25,5 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 jar {
-    archiveFileName = 'Hypixel2020.jar'
+    archiveFileName = 'OpenHypixel.jar'
 }
