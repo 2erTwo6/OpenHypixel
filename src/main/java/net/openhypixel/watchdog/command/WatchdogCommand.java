@@ -23,7 +23,7 @@ import java.util.Map;
 public final class WatchdogCommand implements CommandExecutor, TabCompleter {
     private static final String P = ChatColor.RED + "[WD] " + ChatColor.GRAY;
     private static final List<String> SUBS = Arrays.asList("alerts", "vl", "ban", "unban", "exempt", "unexempt", "debug",
-            "reset", "announce", "info");
+            "reset", "announce", "info", "top", "resetleaderboard");
 
     private final WatchdogServiceImpl service;
 
@@ -130,6 +130,13 @@ public final class WatchdogCommand implements CommandExecutor, TabCompleter {
                         + "  ban-humans: " + ChatColor.WHITE + service.config().banHumans + ChatColor.GRAY
                         + "  exempt-admins: " + ChatColor.WHITE + service.config().exemptAdmins);
                 return true;
+            case "top":
+                top(sender);
+                return true;
+            case "resetleaderboard":
+                service.clearScores();
+                sender.sendMessage(P + "All-time violation leaderboard cleared.");
+                return true;
             default:
                 help(sender);
                 return true;
@@ -148,6 +155,20 @@ public final class WatchdogCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(ChatColor.YELLOW + "/wd reset <player>" + ChatColor.GRAY + " - clear violation levels");
         s.sendMessage(ChatColor.YELLOW + "/wd announce" + ChatColor.GRAY + " - broadcast the announcement now");
         s.sendMessage(ChatColor.YELLOW + "/wd info" + ChatColor.GRAY + " - status");
+        s.sendMessage(ChatColor.YELLOW + "/wd top" + ChatColor.GRAY + " - all-time violation leaderboard");
+        s.sendMessage(ChatColor.YELLOW + "/wd resetleaderboard" + ChatColor.GRAY + " - clear the leaderboard");
+    }
+
+    private void top(CommandSender s) {
+        List<String[]> top = service.topScores(10);
+        s.sendMessage(ChatColor.GOLD + "Watchdog violation leaderboard (all-time):");
+        if (top.isEmpty()) { s.sendMessage(ChatColor.GRAY + "  no violations recorded yet"); return; }
+        int i = 1;
+        for (String[] e : top) {
+            ChatColor col = i == 1 ? ChatColor.GOLD : i == 2 ? ChatColor.GRAY : i == 3 ? ChatColor.DARK_AQUA : ChatColor.WHITE;
+            s.sendMessage(col + "#" + i + " " + ChatColor.WHITE + e[0] + ChatColor.GRAY + " - " + col + e[1] + " vl");
+            i++;
+        }
     }
 
     private void vl(CommandSender s, Player t) {

@@ -1,5 +1,5 @@
 name: OpenHypixel
-version: '1.0'
+version: '1.0.0.1'
 main: net.openhypixel.OpenHypixelPlugin
 author: OpenHypixel
 description: Open-source Bed Wars, SkyWars, Watchdog and human-like bot recreation for Paper 1.8.8
@@ -33,6 +33,12 @@ commands:
   anticheat:
     description: View or switch your personal anticheat profile (multiple profiles can be combined)
     aliases: [ac]
+  ping:
+    description: Check your latency
+    usage: /ping
+  setping:
+    description: Set a simulated server latency (ms) for testing
+    usage: /setping <ms|reset>
 permissions:
   openhypixel.admin:
     description: Admin and video tools

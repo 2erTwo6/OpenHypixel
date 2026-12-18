@@ -93,6 +93,14 @@ public final class WatchdogConfig {
         m.put(CheckType.FIGHT_AIM, CheckSettings.of("vl>6 log:0:5 alert:0:5 vl>30 log alert ban", 0.995, 0.01));
         m.put(CheckType.FIGHT_CLICKPATTERN, CheckSettings.of("vl>6 log:0:5 alert:0:5 vl>30 log alert ban", 0.995, 0.01));
 
+        // ---- Hypixel2026 (cheats rebuilt from a 2026 hack client) ----
+        m.put(CheckType.FIGHT_HITBOX, CheckSettings.of("vl>3 cancel log:0:3 alert:0:3 vl>25 cancel log alert ban", 0.98, 0.05));
+        m.put(CheckType.FIGHT_BACKTRACK, CheckSettings.of("vl>3 cancel log:0:3 alert:0:3 vl>25 cancel log alert ban", 0.98, 0.05));
+        m.put(CheckType.FIGHT_MULTITARGET, CheckSettings.of("cancel vl>2 cancel log:0:3 alert:0:3 vl>20 cancel log alert ban", 0.97, 0.1));
+        m.put(CheckType.FIGHT_GHOSTHAND, CheckSettings.of("vl>3 cancel log:0:3 alert:0:3 vl>25 cancel log alert ban", 0.98, 0.05));
+        m.put(CheckType.BLOCKBREAK_NUKER, CheckSettings.of("vl>3 cancel log:0:3 alert:0:3 vl>25 cancel log alert ban", 0.98, 0.05));
+        m.put(CheckType.INVENTORY_CHESTAURA, CheckSettings.of("vl>3 cancel log:0:3 alert:0:3 vl>25 cancel log alert ban", 0.98, 0.05));
+
         // ---- block place ----
         m.put(CheckType.BLOCKPLACE_FASTPLACE, CheckSettings.of("cancel vl>5 cancel log:0:3 alert:0:3 vl>40 cancel log alert ban", 0.97, 0.1));
         m.put(CheckType.BLOCKPLACE_REACH, CheckSettings.of("cancel vl>5 cancel log:0:3 alert:0:3 vl>35 cancel log alert ban", 0.98, 0.05));

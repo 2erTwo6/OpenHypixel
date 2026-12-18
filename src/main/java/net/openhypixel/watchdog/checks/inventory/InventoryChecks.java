@@ -33,6 +33,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -45,6 +46,7 @@ public final class InventoryChecks implements Listener, PacketCheck {
     private final FastConsume fastConsume;
     private final Open open;
     private final Items items;
+    private final ChestAuraCheck chestAura;
 
     private InventoryChecks(WatchdogServiceImpl s) {
         this.service = s;
@@ -54,6 +56,7 @@ public final class InventoryChecks implements Listener, PacketCheck {
         fastConsume = new FastConsume(s);
         open = new Open(s);
         items = new Items(s);
+        chestAura = new ChestAuraCheck(s);
     }
 
     public static void register(WatchdogServiceImpl service, PacketRouter router, JavaPlugin plugin) {
@@ -209,5 +212,16 @@ public final class InventoryChecks implements Listener, PacketCheck {
             d.inv.useStartMs = 0;
             d.inv.bowStartMs = 0;
         }
+    }
+
+    /** Hypixel2026 ChestAura: rapid / out-of-reach container opening. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onOpen(InventoryOpenEvent e) {
+        if (!(e.getPlayer() instanceof Player)) return;
+        Player p = (Player) e.getPlayer();
+        PlayerData d = service.data(p);
+        boolean cancel;
+        synchronized (d) { cancel = chestAura.onOpen(p, d, e.getInventory(), System.currentTimeMillis()); }
+        if (cancel) e.setCancelled(true);
     }
 }

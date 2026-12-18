@@ -71,6 +71,25 @@ public final class LobbyMenus {
         m.set(33, deco(new ItemBuilder(Material.DIRT), "The Pit", "Survival PvP", "Jump in the Pit and fight! Earn gold, upgrades and prestige.", 2700, 14));
         m.set(34, deco(new ItemBuilder(Material.DARK_OAK_DOOR_ITEM), "Housing", "Creative", "Build your own house, invite your friends and visit others!", 1900, 15));
 
+        m.set(40, new ItemBuilder(Material.WATCH)
+                .name(core.config.matchRealPlayers ? ChatColor.GREEN + "Real Player Matching: " + ChatColor.WHITE + "ON"
+                        : ChatColor.GREEN + "Real Player Matching: " + ChatColor.RED + "OFF")
+                .lore(ChatColor.GRAY + "Whether real players are matched into the",
+                        ChatColor.GRAY + "same games as other real players.",
+                        ChatColor.GRAY + "OFF = you only ever play with bots.",
+                        "", ChatColor.YELLOW + "Click to toggle!").build(), new Menu.Click() {
+            @Override public void click(Player pl, ClickType type) {
+                core.config.matchRealPlayers = !core.config.matchRealPlayers;
+                core.plugin.getConfig().set("core.match-real-players", core.config.matchRealPlayers);
+                core.plugin.saveConfig();
+                pl.sendMessage(core.config.matchRealPlayers
+                        ? ChatColor.GREEN + "Real-player matching enabled (you match other real players)."
+                        : ChatColor.RED + "Real-player matching disabled (you will only play with bots).");
+                pl.playSound(pl.getLocation(), Sound.CLICK, 1f, 1f);
+                openGameMenu(pl);
+            }
+        });
+
         m.set(49, new ItemBuilder(Material.BOOKSHELF).name(ChatColor.GREEN + "Main Lobby")
                 .lore(ChatColor.GRAY + "Return to the main lobby.", "", CONNECT).build(), new Menu.Click() {
             @Override public void click(Player pl, ClickType type) { pl.closeInventory(); core.lobby.connectFamily(pl, null); }

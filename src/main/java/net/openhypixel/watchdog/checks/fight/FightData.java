@@ -65,4 +65,13 @@ public final class FightData {
     public int cpsWindowCount, cpsStreak;
     /** Client ticks (within the analysed clicks) that carried 3+ swings. */
     public int multiClickTicks;
+
+    // ---- Hypixel2026 ----
+    /** Multi-target KillAura: distinct entity ids attacked inside one short window. */
+    public int multiTargetLast = -1;
+    public long multiTargetLastMs;
+    public int multiTargetCount;
+    /** HitBox and BackTrack buffers. */
+    public double hitboxBuffer;
+    public double backtrackBuffer;
 }

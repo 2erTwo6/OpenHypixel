@@ -25,8 +25,12 @@ OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixe
 ### Bot 与玩家数量
 
 - Bot 是真正的 1.8.8 虚拟玩家，具备 AI：会排队进入对局、战斗、搜刮、搭桥、聊天，并可使用作弊配置（Kill Aura、Reach、Auto Clicker、Fly、Speed、Scaffold、Velocity、NoFall、Fast Place）。
+- Bot 以类似真人的节奏涓流进入等待中的对局（每个对局有目标填充时间，指数间隔），只在有对局时按需生成，不会一次性批量生成。
 - Bot 数量、排队填充速度、作弊比例和名称格式均可配置（`bots.name-format`，默认 `BOT_%s`）。
 - 真实玩家在 Tab 列表、聊天和头顶名称前会带有红色 `*` 前缀；Bot 永远不会带此前缀。
+- Tab 列表按世界隔离：对局中的玩家只看到该对局内的参与者（不会看到所有在线玩家）；大厅只显示本大厅的玩家。
+- 真人匹配默认开启：真人玩家会被排入有真人玩家的对局。用 `/openhypixel match <on|off>` 或游戏菜单开关关闭后，真人玩家只会与 Bot 同场。
+- Bed Wars 对局中，手持物品右键点击自己队伍的箱子（或末影箱）会把物品存入其中并提示，而不是打开箱子。
 - NPC、菜单和计分板上的网络玩家数量支持三种模式：`dynamic`（真实在线人数）、`fixed`（固定数值）、`fake`（接近 Hypixel 规模的模拟人数，带轻微浮动）。
 
 ### 内置 Watchdog 反作弊
@@ -40,15 +44,18 @@ Watchdog 模块是专为 1.8.8 编写的完整数据包级反作弊，包含移�
 | `none` | 完全不检查（纯服务器原版行为），允许飞行。 |
 | `hypixel2020` | 2020 年 Watchdog 配置：启用全部检查、保留 2020 年旧版盲区、无反击退检查。 |
 | `openhypixel` | 严格的 1.8.9 风格配置：启用全部检查并包含反击退（`VelocityCheck`）。 |
+| `hypixel2026` | Hypixel2026 配置：检测 2026 年作弊客户端的作弊方式 —— HitBox（扩大碰撞箱）、BackTrack（位置回退）、多目标 KillAura、GhostHand（超距交互）、Nuker（多方向挖掘）与 ChestAura（快速开箱）—— **按作弊客户端自身行为还原**。 |
 | `vanilla` | 仅原版检查（飞行、创造飞行、NoFall）；允许玩家飞行。 |
 | `vanilla-edit` | 类似 `vanilla`，但禁止飞行。 |
 | `custom` | 仅启用 `anticheat.custom.checks` 中列出的检查，并可选开启旧版盲区。 |
 
-其他可配置项：大厅与对局的默认配置、`anticheat.require-permission`（玩家更改自己的模式是否需要 `openhypixel.anticheat` 权限）、`ban-mode: real|none`（是否执行封禁/踢出，或允许作弊者继续游玩）、`infinite-health`（保持满血并将玩家从虚空救回）。
+反作弊遵循 Hypixel 自家 Watchdog 的设计，`hypixel2026` 配置是对一个 2026 年作弊客户端的精确还原：客户端的 HitBox（扩大碰撞箱）、BackTrack/FakeLag/LagRange（位置回退）、多目标 KillAura、GhostHand/FreeCam（超距交互）、Nuker（多方向挖掘）与 ChestAura（快速开箱）行为被逆向分析后转写为服务端检查（`FIGHT_HITBOX`、`FIGHT_BACKTRACK`、`FIGHT_MULTITARGET`、`FIGHT_GHOSTHAND`、`BLOCKBREAK_NUKER`、`INVENTORY_CHESTAURA`）。
+
+其他可配置项：大厅与对局的默认配置、`anticheat.require-permission`（玩家更改自己的模式是否需要 `openhypixel.anticheat` 权限）、`ban-mode: real|none`（是否执行封禁/踢出，或允许作弊者继续游玩）。
 
 ### 商店 GUI
 
-`/store` 打开一个完全可配置的菜单。`real` 模式下商品需要消耗配置的货币（Bed Wars 金币、SkyWars 金币或免费）；`infinite` 模式下全部免费。每个商品的名称、图标、槽位、价格、描述、授予的权限组以及控制台/玩家命令都在 `config.yml` 中定义。
+`/store` 打开一个完全可配置的菜单。每个商品需要消耗配置的货币（Bed Wars 金币、SkyWars 金币或免费）。每个商品的名称、图标、槽位、价格、描述、授予的权限组以及控制台/玩家命令都在 `config.yml` 中定义。
 
 ### 全配置化
 
@@ -136,6 +143,8 @@ OpenHypixel 可以完全独立运行。如果你自行安装 **ViaVersion**，Op
 | `/store` | 打开服务器商店 GUI（别名 `/shopgui`） |
 | `/report <玩家>` | 向 Watchdog 举报玩家（别名 `/wdr`、`/watchdogreport`） |
 | `/anticheat` | 查看或切换自己的反作弊配置 |
+| `/ping` | 查看自己的延迟 |
+| `/setping <ms\|reset>` | 设置模拟服务器延迟用于测试（0 = 真实延迟） |
 | `/help` / `/help 2` | 可点击的命令列表 / Bot 与 Watchdog 工具 |
 
 ### 管理员与录制命令
@@ -158,11 +167,11 @@ OpenHypixel 可以完全独立运行。如果你自行安装 **ViaVersion**，Op
 | `/openhypixel rank <player> <rank> [color]` | 设置玩家权限组 |
 | `/openhypixel rotation <on\|off>` | 地图轮换开关 |
 | `/openhypixel banmode <real\|none>` | Watchdog 封禁/踢出执行方式 |
-| `/openhypixel health <on\|off>` | 无限生命开关 |
+| `/openhypixel match <on\|off>` | 真人匹配开关（关 = 真人只与 Bot 同场） |
 | `/openhypixel reload` | 重新加载配置 |
 | `/bot spawn [name] [cheat]` / `/bot list` / `/bot look <name>` / `/bot remove <name\|all>` | Bot 工具 |
 | `/wd alerts` / `/wd vl <player>` / `/wd ban <player>` / `/wd announce` | Watchdog 管理员工具 |
-| `/store mode <real\|infinite>` | 切换商店购物模式 |
+| `/wd top` | Watchdog 历史违规排行榜 |
 
 ### 反作弊命令
 
@@ -182,7 +191,6 @@ OpenHypixel 可以完全独立运行。如果你自行安装 **ViaVersion**，Op
 | `/anticheat default <lobby\|game> <modes>` | 修改服务器默认配置 |
 | `/anticheat player <player> <lobby\|game\|auto> <modes\|reset>` | 修改其他玩家的个人设置 |
 | `/anticheat ban <none\|real>` | 封禁执行模式 |
-| `/anticheat health <on\|off>` | 无限生命 |
 | `/anticheat reload` | 从磁盘重新加载反作弊默认值与个人设置 |
 
 多个模式可用 `,` 或 `+` 组合（例如 `custom+openhypixel`）；`none` 只能单独使用。未知的第三方反作弊模式会被拒绝。
@@ -200,6 +208,8 @@ branding:
 core:
   date: "real"                  # real | 2020 | MM/dd/yy
   real-player-prefix: "&c* "    # 仅真实玩家显示，Bot 不显示
+  match-real-players: true      # true = 真人相互匹配；false = 真人只与 Bot 同场
+  simulated-ping: 0             # 模拟服务器延迟，用于 /ping 与反作弊（0 = 真实延迟）
   tab:
     header: "&bYou are playing on &e&l{ADDRESS}"
     footer: "&bRanks, Boosters & MORE! &c&l{STORE}"
@@ -221,7 +231,7 @@ maps:
   disabled: []
 
 store:
-  mode: real                      # real | infinite
+  mode: real                      # real（金币）| none（免费商品）
 
 via:
   enabled: true
@@ -229,9 +239,8 @@ via:
 anticheat:
   lobby: [hypixel2020]
   game: [openhypixel]
-  require-permission: true
+  require-permission: false
   ban-mode: real                  # real | none
-  infinite-health: false
 ```
 
 例如，修改服务器品牌：

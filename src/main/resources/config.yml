@@ -77,6 +77,15 @@ core:
   # Players joining from this machine (localhost) are made op automatically, so you can use /openhypixel right away.
   op-local-players: true
 
+  # Match real players together. true (default): humans are matched into the same games as other humans.
+  # false: a human only ever shares a game with bots, never with another real player.
+  # In game: /openhypixel match <on|off>, and the Game Menu toggle.
+  match-real-players: true
+
+  # Simulated server latency for testing (ms, 0 = real ping). /setping <ms> changes it live; it is shown by
+  # /ping and fed into the anticheat's latency tolerance (Reach, HitBox, BackTrack, ...). /setping reset = 0.
+  simulated-ping: 0
+
   # Melee knockback between players, tuned toward Hypixel (a little lower and shorter than vanilla 1.8).
   # Vanilla 1.8 is: friction 2.0, horizontal 0.4, vertical 0.4, vertical-limit 0.4, extra-horizontal 0.5,
   # extra-vertical 0.1. "extra" is the sprint-hit / Knockback enchant bonus. enabled: false = vanilla.
@@ -133,15 +142,12 @@ maps:
 
 # ---------------------------------------------------------------------------
 # Store GUI (/store): STORE.HYPIXEL.NET-style menu, every product and text is configurable.
-#   mode: real      purchases cost the listed currency (bw = Bed Wars coins, sw = SkyWars coins, none = free)
-#         infinite  free unlimited shopping (every product is free)
+#   Purchases charge the listed currency (bw = Bed Wars coins, sw = SkyWars coins, none = free).
 # Each product supports: name, material, data, amount, slot (0-53), price, currency, description (lore lines),
 # commands (console: / player: prefixes, %player% placeholder), rank (optional rank granted), enabled.
-# In game: /store mode <real|infinite>
 # ---------------------------------------------------------------------------
 store:
   title: "&e&lSERVER STORE"
-  mode: real
   products:
     vip:
       name: "&a&lVIP"
@@ -251,20 +257,20 @@ via:
 #     none          no checks at all (vanilla server behaviour, no anticheat)
 #     hypixel2020   built-in Watchdog 2020 profile: every check, legacy 2020 blind spots, no anti-knockback
 #     openhypixel   built-in strict 1.8.9-style profile: every check plus anti-knockback (VelocityCheck)
+#     hypixel2026   Hypixel2026 profile: detects the cheats of a 2026 hack client (HitBox, BackTrack,
+#                   multi-target KillAura, GhostHand, Nuker, ChestAura), rebuilt from the client's behaviour
 #     vanilla       vanilla checks only (flight, creative flight, no fall); players may fly
 #     vanilla-edit  like vanilla, but flight is blocked exactly like the Hypixel2020 profile
 #     custom        only the checks listed in anticheat.custom.checks, with optional legacy gaps
 #   Modes are combined with "," or "+", e.g. "custom+openhypixel". "none" must be used alone.
 #   ban-mode: real   Watchdog bans and kicks are enforced (real bans)
 #             none   no bans and no kicks; cheaters are allowed to keep playing
-#   infinite-health: true keeps every player at full health and rescues them from the void
 # ---------------------------------------------------------------------------
 anticheat:
   lobby: [hypixel2020]
   game: [openhypixel]
-  require-permission: true
+  require-permission: false
   ban-mode: real
-  infinite-health: false
   custom:
     checks: [SURVIVALFLY, VELOCITY]
     legacy-hover-gap: false

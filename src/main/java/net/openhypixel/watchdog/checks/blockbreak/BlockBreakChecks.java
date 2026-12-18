@@ -26,6 +26,7 @@ public final class BlockBreakChecks implements Listener, PacketCheck {
     private final Reach reach;
     private final Direction direction;
     private final NoSwing noSwing;
+    private final NukerCheck nuker;
 
     private BlockBreakChecks(WatchdogServiceImpl s) {
         this.service = s;
@@ -33,6 +34,7 @@ public final class BlockBreakChecks implements Listener, PacketCheck {
         reach = new Reach(s);
         direction = new Direction(s);
         noSwing = new NoSwing(s);
+        nuker = new NukerCheck(s);
     }
 
     public static void register(WatchdogServiceImpl service, PacketRouter router, JavaPlugin plugin) {
@@ -111,6 +113,7 @@ public final class BlockBreakChecks implements Listener, PacketCheck {
             if (reach.check(p, d, b)) cancel = true;
             if (direction.check(p, d, b)) cancel = true;
             if (fresh && noSwing.onBreak(p, d, dig, instant)) cancel = true;
+            if (nuker.onBreak(p, d, b.getX(), b.getY(), b.getZ(), System.currentTimeMillis())) cancel = true;
         }
         if (cancel) e.setCancelled(true);
     }

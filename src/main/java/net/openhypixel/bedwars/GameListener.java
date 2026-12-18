@@ -367,12 +367,20 @@ final class GameListener implements Listener {
                 case BREWING_STAND: case BEACON: case HOPPER: case DROPPER: case DISPENSER: case CAULDRON:
                     e.setUseInteractedBlock(Event.Result.DENY);
                     break;
-                case CHEST: case TRAPPED_CHEST: {
-                    BwTeam owner = chestOwner(g, b.getLocation());
-                    if (owner != null && owner != bp.team && owner.alive()) {
+                case CHEST: case TRAPPED_CHEST: case ENDER_CHEST: {
+                    if (b.getType() != Material.ENDER_CHEST) {
+                        BwTeam owner = chestOwner(g, b.getLocation());
+                        if (owner != null && owner != bp.team && owner.alive()) {
+                            e.setCancelled(true);
+                            p.sendMessage(ChatColor.RED + "You cannot open this chest as the " + owner.coloredName()
+                                    + " Team " + ChatColor.RED + "is not eliminated!");
+                            break;
+                        }
+                    }
+                    // Deposit a held item into the team chest (or your ender chest) instead of opening it.
+                    if (item != null && item.getType() != Material.AIR && item.getType() != Material.BED) {
                         e.setCancelled(true);
-                        p.sendMessage(ChatColor.RED + "You cannot open this chest as the " + owner.coloredName()
-                                + " Team " + ChatColor.RED + "is not eliminated!");
+                        depositHand(p, b, item);
                     }
                     break;
                 }
@@ -398,6 +406,33 @@ final class GameListener implements Listener {
         if (hand == null) return;
         if (hand.getAmount() <= 1) p.setItemInHand(null);
         else { hand.setAmount(hand.getAmount() - 1); p.setItemInHand(hand); }
+    }
+
+    /** Put the held item into the clicked chest / the player's ender chest, with a confirmation message. */
+    private void depositHand(Player p, Block b, ItemStack item) {
+        boolean ender = b.getType() == Material.ENDER_CHEST;
+        org.bukkit.inventory.Inventory inv = ender ? p.getEnderChest() : ((org.bukkit.block.Chest) b.getState()).getBlockInventory();
+        int free = 0;
+        for (ItemStack i : inv.getContents()) {
+            if (i == null) free += item.getMaxStackSize();
+            else if (i.isSimilar(item)) free += i.getMaxStackSize() - i.getAmount();
+        }
+        if (free < item.getAmount()) {
+            p.sendMessage(ChatColor.RED + "That " + (ender ? "ender chest" : "team chest") + " is full!");
+            return;
+        }
+        inv.addItem(item.clone());
+        p.setItemInHand(null);
+        String name = itemName(item);
+        p.sendMessage(ChatColor.GREEN + "Stored " + item.getAmount() + "x " + name + ChatColor.GREEN + " "
+                + (ender ? "in your ender chest!" : "in the team chest!"));
+        p.playSound(p.getLocation(), Sound.CHEST_OPEN, 1f, 1f);
+    }
+
+    private static String itemName(ItemStack item) {
+        if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) return item.getItemMeta().getDisplayName();
+        String n = item.getType().name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        return Character.toUpperCase(n.charAt(0)) + n.substring(1);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -613,9 +648,7 @@ final class GameListener implements Listener {
             @Override public void run() {
                 BwPlayer bp = g.data(p);
                 if (bp == null || p.getWorld() != g.world || p.getLocation().getY() >= 0) return;
-                if (g.state == GameState.PLAYING && bp.playing() && net.openhypixel.watchdog.AnticheatListener.infiniteHealth()) {
-                    net.openhypixel.watchdog.AnticheatListener.rescue(p);
-                } else if (g.state == GameState.PLAYING && bp.playing()) g.handleDeath(bp, EntityDamageEvent.DamageCause.VOID);
+                if (g.state == GameState.PLAYING && bp.playing()) g.handleDeath(bp, EntityDamageEvent.DamageCause.VOID);
                 else {
                     p.setFallDistance(0);
                     boolean lobby = g.state == GameState.WAITING || g.state == GameState.STARTING;

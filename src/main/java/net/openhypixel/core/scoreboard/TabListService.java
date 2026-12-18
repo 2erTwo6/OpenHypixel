@@ -111,17 +111,27 @@ public final class TabListService implements Listener {
         if (!viewer.isOnline()) return;
         Map<UUID, String> seen = state.get(viewer.getUniqueId());
         if (seen == null) { seen = new HashMap<UUID, String>(); state.put(viewer.getUniqueId(), seen); }
-        // Every online player (across all worlds/games) is always shown in every viewer's tab list.
+        // Same-world tab isolation: only players in the viewer's own world are shown. A player in a game
+        // therefore sees only that game's participants (and the game's spectators), never every online
+        // player across all worlds; a lobby shows only its own lobby's players. Vanilla 1.8 sends every
+        // online player to every client, so a player leaving the world must be removed explicitly.
         // Real players get the red marker, bots stay plain.
         Set<UUID> present = new HashSet<UUID>();
         for (Player o : Bukkit.getOnlinePlayers()) {
+            if (!o.getWorld().equals(viewer.getWorld())) continue;
             present.add(o.getUniqueId());
             String want = isHuman(o) ? "star" : "plain";
             putViewer(viewer, o, seen, want, want);
         }
-        // players no longer online
+        // players no longer online, or no longer in this world (must be removed from the client tab list)
         for (UUID id : new ArrayList<UUID>(seen.keySet())) {
-            if (!present.contains(id)) seen.remove(id);
+            if (present.contains(id)) continue;
+            seen.remove(id);
+            Player o = Bukkit.getPlayer(id);
+            if (o != null && o.isOnline() && !o.getWorld().equals(viewer.getWorld())) {
+                try { send(viewer, new PacketPlayOutPlayerInfo(PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, ep(o))); }
+                catch (Throwable ignored) {}
+            }
         }
     }
 

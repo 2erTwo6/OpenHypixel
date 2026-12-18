@@ -25,8 +25,12 @@ Solo and Teams, Normal and Insane. Cages, kits, loot tables, refills, Doom/end p
 ### Bots and player counts
 
 - Bots are real 1.8.8 virtual players with AI: they queue for games, fight, loot, bridge, chat and can use cheat profiles (Kill Aura, Reach, Auto Clicker, Fly, Speed, Scaffold, Velocity, NoFall, Fast Place).
+- Bots trickle into waiting games with human-like timing (a per-game target fill time, exponential gaps) and only load when a game exists — they are not spawned in bulk.
 - Bot count, queue-fill speed, cheater percentage and name format are configurable (`bots.name-format`, default `BOT_%s`).
 - Real players are marked with a red `*` prefix in the tab list, chat and nametags; bots never get it.
+- The tab list is per-world: a player in a game sees only that game's participants (never every online player across all worlds); a lobby shows only its own lobby's players.
+- Real-player matching is on by default: humans are queued into the same games as other humans. Turn it off (`/openhypixel match <on|off>` or the Game Menu toggle) and a human only ever shares a game with bots.
+- In a Bed Wars game, right-clicking your team chest (or your ender chest) while holding an item stores it in the chest instead of opening it, with a confirmation message.
 - Network player counts on NPCs, menus and scoreboards support three modes: `dynamic` (real online count), `fixed` (a constant number) and `fake` (a Hypixel-sized count with slight drift).
 
 ### Built-in Watchdog anticheat
@@ -40,15 +44,18 @@ Every player has their **own** anticheat setting (separate lobby and game scopes
 | `none` | No checks at all (plain server behaviour). Players may fly. |
 | `hypixel2020` | 2020 Watchdog profile: every check, the legacy 2020 blind spots, no anti-knockback. |
 | `openhypixel` | Strict 1.8.9-style profile: every check plus anti-knockback (`VelocityCheck`). |
+| `hypixel2026` | Hypixel2026 profile: detects the cheats of a 2026 hack client — HitBox, BackTrack, multi-target KillAura, GhostHand, Nuker and ChestAura — **rebuilt from the cheat client's own behaviour**. |
 | `vanilla` | Vanilla checks only (flight, creative flight, no-fall); players may fly. |
 | `vanilla-edit` | Like `vanilla`, but flight is blocked. |
 | `custom` | Only the checks enabled in `anticheat.custom.checks`, with optional legacy gaps. |
 
-Also configurable: server default profiles for lobby and game, `anticheat.require-permission` (whether players need `openhypixel.anticheat` to change their own mode), `ban-mode: real|none` (enforce bans/kicks or let cheaters keep playing) and `infinite-health` (keep players at full health and rescue them from the void).
+The anticheat is built in the spirit of Hypixel's own Watchdog, and the `hypixel2026` profile is an exact rebuild of a 2026 hack client: the client's HitBox (expanded hitbox), BackTrack/FakeLag/LagRange (position rewinding), multi-target KillAura, GhostHand/FreeCam (out-of-reach interaction), Nuker (multi-block mining) and ChestAura (rapid container opening) were reverse-engineered and turned into server-side checks (`FIGHT_HITBOX`, `FIGHT_BACKTRACK`, `FIGHT_MULTITARGET`, `FIGHT_GHOSTHAND`, `BLOCKBREAK_NUKER`, `INVENTORY_CHESTAURA`).
+
+Also configurable: server default profiles for lobby and game, `anticheat.require-permission` (whether players need `openhypixel.anticheat` to change their own mode) and `ban-mode: real|none` (enforce bans/kicks or let cheaters keep playing).
 
 ### Store GUI
 
-`/store` opens a fully configurable menu. In `real` mode products cost the configured currency (Bed Wars coins, SkyWars coins or free); in `infinite` mode everything is free. Each product's name, icon, slot, price, description, granted rank and console/player commands are defined in `config.yml`.
+`/store` opens a fully configurable menu. Each product costs the configured currency (Bed Wars coins, SkyWars coins or free). Each product's name, icon, slot, price, description, granted rank and console/player commands are defined in `config.yml`.
 
 ### Full configuration
 
@@ -136,6 +143,8 @@ Use the compass or the NPCs in the lobby to join games. `/help` shows clickable 
 | `/store` | Open the server store GUI (alias `/shopgui`) |
 | `/report <player>` | Report a player to Watchdog (aliases `/wdr`, `/watchdogreport`) |
 | `/anticheat` | Show or switch your personal anticheat profile |
+| `/ping` | Show your latency |
+| `/setping <ms\|reset>` | Set a simulated server latency for testing (0 = real ping) |
 | `/help` / `/help 2` | Clickable command list / bots & Watchdog tools |
 
 ### Admin and recording commands
@@ -159,11 +168,14 @@ Requires OP or `openhypixel.admin`.
 | `/openhypixel rank <player> <rank> [color]` | Set a player's rank |
 | `/openhypixel rotation <on\|off>` | Map rotation |
 | `/openhypixel banmode <real\|none>` | Watchdog ban/kick enforcement |
-| `/openhypixel health <on\|off>` | Infinite health toggle |
+| `/openhypixel match <on\|off>` | Match real players together (off = humans only play with bots) |
 | `/openhypixel reload` | Reload the configuration |
 | `/bot spawn [name] [cheat]` / `/bot list` / `/bot look <name>` / `/bot remove <name\|all>` | Bot tools |
 | `/wd alerts` / `/wd vl <player>` / `/wd ban <player>` / `/wd announce` | Watchdog staff tools |
-| `/store mode <real\|infinite>` | Switch the store shopping mode |
+| `/wd top` | All-time Watchdog violation leaderboard |
+| `/ping` | Show your latency |
+| `/setping <ms\|reset>` | Set a simulated server latency for testing |
+| `/store` | Open the server store GUI (alias `/shopgui`) |
 
 ### Anticheat commands
 
@@ -183,7 +195,6 @@ Admin subcommands (OP or `openhypixel.admin`):
 | `/anticheat default <lobby\|game> <modes>` | Change the server default profiles |
 | `/anticheat player <player> <lobby\|game\|auto> <modes\|reset>` | Change another player's personal setting |
 | `/anticheat ban <none\|real>` | Ban enforcement mode |
-| `/anticheat health <on\|off>` | Infinite health |
 | `/anticheat reload` | Reload the anticheat defaults and personal settings from disk |
 
 Modes are combined with `,` or `+` (e.g. `custom+openhypixel`); `none` must be used alone. Unknown third-party anticheat modes are rejected.
@@ -201,6 +212,8 @@ branding:
 core:
   date: "real"                  # real | 2020 | MM/dd/yy
   real-player-prefix: "&c* "    # shown on real players only, never on bots
+  match-real-players: true      # true = humans match each other; false = humans only play with bots
+  simulated-ping: 0             # simulated server latency for /ping and the anticheat (0 = real)
   tab:
     header: "&bYou are playing on &e&l{ADDRESS}"
     footer: "&bRanks, Boosters & MORE! &c&l{STORE}"
@@ -222,7 +235,7 @@ maps:
   disabled: []
 
 store:
-  mode: real                      # real | infinite
+  mode: real                      # real (coins) | none (free products)
 
 via:
   enabled: true
@@ -230,9 +243,8 @@ via:
 anticheat:
   lobby: [hypixel2020]
   game: [openhypixel]
-  require-permission: true
+  require-permission: false
   ban-mode: real                  # real | none
-  infinite-health: false
 ```
 
 To rebrand the server, for example:

@@ -14,6 +14,9 @@ import org.bukkit.entity.Player;
 public final class CoreUtil {
     private CoreUtil() {}
 
+    /** Simulated server latency set by /setping (ms); used everywhere a ping is shown or tolerated. */
+    public static volatile int simulatedPingMs = 0;
+
     /** True for server-side bots (BotService if loaded, else "no real Netty channel"). */
     public static boolean isBot(Player p) {
         if (p == null) return false;

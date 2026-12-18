@@ -96,6 +96,8 @@ public final class CoreModule implements Module {
         register(plugin, new net.openhypixel.core.command.HelpMenu());
         command(plugin, "play", new PlayCommand(core));
         command(plugin, "lobby", new LobbyCommand(core));
+        command(plugin, "ping", new net.openhypixel.core.command.PingCommand(core));
+        command(plugin, "setping", new net.openhypixel.core.command.PingCommand(core));
         AdminCommand admin = new AdminCommand(core);
         PluginCommand h = plugin.getCommand("openhypixel");
         if (h != null) { h.setExecutor(admin); h.setTabCompleter(admin); }

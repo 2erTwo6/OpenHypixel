@@ -58,8 +58,7 @@ public final class WatchdogModule implements Module {
 
         MovingChecks.registerAll(service, plugin);
         plugin.getLogger().info("[anticheat] lobby=" + service.anticheat().modeList(false)
-                + " game=" + service.anticheat().modeList(true) + " ban-mode=" + (service.anticheat().banReal() ? "real" : "none")
-                + " infinite-health=" + service.anticheat().infiniteHealth());
+                + " game=" + service.anticheat().modeList(true) + " ban-mode=" + (service.anticheat().banReal() ? "real" : "none"));
     }
 
     @Override

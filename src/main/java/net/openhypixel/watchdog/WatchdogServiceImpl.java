@@ -17,6 +17,8 @@ import net.openhypixel.watchdog.punish.BanManager;
 import net.openhypixel.watchdog.punish.ReportManager;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -26,6 +28,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +58,12 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
     private final PositionTracker tracker = new PositionTracker();
     private final AnticheatService anticheat;
 
+    // ---- all-time violation scoreboard (persisted to watchdog-scores.yml) ----
+    private final Map<UUID, Double> totalScore = new ConcurrentHashMap<UUID, Double>();
+    private final Map<UUID, String> scoreNames = new ConcurrentHashMap<UUID, String>();
+    private final File scoresFile;
+    private volatile boolean scoresDirty;
+
     public WatchdogServiceImpl(JavaPlugin plugin, WatchdogConfig config) {
         this.plugin = plugin;
         this.config = config;
@@ -64,6 +73,8 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
         this.bans = new BanManager(this);
         this.announcer = new Announcer(this);
         this.reports = new ReportManager(this);
+        this.scoresFile = new File(plugin.getDataFolder(), "watchdog-scores.yml");
+        loadScores();
     }
 
     // ------------------------------------------------------------------ lifecycle
@@ -73,6 +84,7 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, new TickTask(), 1L, 1L));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, tracker, 1L, 1L));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::cleanup, 600L, 600L));
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::saveScores, 20L * 300, 20L * 300));
         registerListener(this);
         registerListener(bans);
         announcer.start();
@@ -86,6 +98,7 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
         listeners.clear();
         bans.shutdown();
         announcer.stop();
+        saveScores();
         tracker.clear();
         players.clear();
         log.log("STOP", "Watchdog disabled");
@@ -200,6 +213,7 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
             }
         }
         String det = details == null ? "" : details;
+        if (addVl > 0) addScore(p, addVl);
         fireFlagEvent(p, check, vl, det);
         if (doLog) {
             log.log("FLAG", p.getName() + " failed " + check.name() + " (vl " + Util.fmt1(vl) + ", +" + Util.fmt(addVl) + ") "
@@ -231,6 +245,66 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
             v.decay(System.currentTimeMillis(), config.settings(check));
             v.multiply(factor);
         }
+    }
+
+    // ------------------------------------------------------------------ all-time violation scoreboard
+
+    private void addScore(Player p, double add) {
+        if (p == null) return;
+        totalScore.merge(p.getUniqueId(), add, Double::sum);
+        scoreNames.put(p.getUniqueId(), p.getName());
+        scoresDirty = true;
+    }
+
+    /** Top n entries of the all-time violation leaderboard: [name, score]. */
+    public List<String[]> topScores(int n) {
+        List<Map.Entry<UUID, Double>> list = new ArrayList<Map.Entry<UUID, Double>>(totalScore.entrySet());
+        list.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+        List<String[]> out = new ArrayList<String[]>();
+        for (int i = 0; i < Math.min(n, list.size()); i++) {
+            Map.Entry<UUID, Double> e = list.get(i);
+            out.add(new String[]{ scoreNames.getOrDefault(e.getKey(), e.getKey().toString()),
+                    String.valueOf(Math.round(e.getValue() * 10) / 10.0) });
+        }
+        return out;
+    }
+
+    /** Clear the all-time violation leaderboard (/wd resetleaderboard). */
+    public void clearScores() {
+        totalScore.clear();
+        scoreNames.clear();
+        scoresDirty = true;
+        saveScores();
+    }
+
+    private void loadScores() {
+        try {
+            YamlConfiguration cfg = YamlConfiguration.loadConfiguration(scoresFile);
+            ConfigurationSection sc = cfg.getConfigurationSection("scores");
+            if (sc == null) return;
+            for (String key : sc.getKeys(false)) {
+                ConfigurationSection e = sc.getConfigurationSection(key);
+                if (e == null) continue;
+                UUID id;
+                try { id = UUID.fromString(key); } catch (IllegalArgumentException ex) { continue; }
+                totalScore.put(id, e.getDouble("score", 0));
+                scoreNames.put(id, e.getString("name", id.toString()));
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void saveScores() {
+        if (!scoresDirty) return;
+        try {
+            YamlConfiguration cfg = new YamlConfiguration();
+            for (Map.Entry<UUID, Double> e : totalScore.entrySet()) {
+                ConfigurationSection sec = cfg.createSection("scores." + e.getKey());
+                sec.set("name", scoreNames.getOrDefault(e.getKey(), e.getKey().toString()));
+                sec.set("score", Math.round(e.getValue() * 10) / 10.0);
+            }
+            cfg.save(scoresFile);
+            scoresDirty = false;
+        } catch (Throwable ignored) {}
     }
 
     @Override

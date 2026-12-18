@@ -18,6 +18,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -37,6 +38,10 @@ public final class FightChecks implements Listener, PacketCheck {
     private final NoSwing noSwing;
     private final Aim aim;
     private final ClickPattern clickPattern;
+    private final HitboxCheck hitbox;
+    private final BacktrackCheck backtrack;
+    private final MultiTargetCheck multiTarget;
+    private final GhostHandCheck ghostHand;
 
     private FightChecks(WatchdogServiceImpl s) {
         this.service = s;
@@ -51,6 +56,10 @@ public final class FightChecks implements Listener, PacketCheck {
         noSwing = new NoSwing(s);
         aim = new Aim(s);
         clickPattern = new ClickPattern(s);
+        hitbox = new HitboxCheck(s);
+        backtrack = new BacktrackCheck(s);
+        multiTarget = new MultiTargetCheck(s);
+        ghostHand = new GhostHandCheck(s);
     }
 
     public static void register(WatchdogServiceImpl service, PacketRouter router, JavaPlugin plugin) {
@@ -75,6 +84,7 @@ public final class FightChecks implements Listener, PacketCheck {
             d.attacksThisTick++;
             d.lastAttackMs = now;
             d.fight.lastTarget = target;
+            if (!multiTarget.onAttack(p, d, target, now)) return false;
             if (target == p.getEntityId()) return !selfHit.check(p, "attacked own entity id");
             noSwing.onAttack(d);
             critical.sample(p, d, target, now);
@@ -107,6 +117,8 @@ public final class FightChecks implements Listener, PacketCheck {
             } else if (attacker.getGameMode() != GameMode.SPECTATOR) {
                 if (now < d.fight.noSwingCancelUntil) cancel = true;
                 if (reach.check(attacker, d, victim, now)) cancel = true;
+                if (hitbox.check(attacker, d, victim, now)) cancel = true;
+                if (backtrack.check(attacker, d, victim, now)) cancel = true;
                 if (direction.check(attacker, d, victim, now)) cancel = true;
                 if (angle.check(attacker, d, victim, now)) cancel = true;
                 if (critical.check(attacker, d, victim.getEntityId())) cancel = true;
@@ -123,6 +135,17 @@ public final class FightChecks implements Listener, PacketCheck {
         PlayerData d = service.data(p);
         boolean cancel;
         synchronized (d) { cancel = fastHeal.check(p, d, System.currentTimeMillis()); }
+        if (cancel) e.setCancelled(true);
+    }
+
+    /** Hypixel2026 GhostHand: entity interactions from beyond arm's reach. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onInteractEntity(PlayerInteractEntityEvent e) {
+        Player p = e.getPlayer();
+        if (p.getGameMode() == GameMode.SPECTATOR) return;
+        PlayerData d = service.data(p);
+        boolean cancel;
+        synchronized (d) { cancel = ghostHand.check(p, d, e.getRightClicked(), System.currentTimeMillis()); }
         if (cancel) e.setCancelled(true);
     }
 }

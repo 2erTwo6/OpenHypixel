@@ -19,8 +19,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * STORE.HYPIXEL.NET-style store: fully configurable product list (config.yml "store.products"), real vs infinite
- * shopping mode. Real mode charges the player's coins; infinite mode makes every purchase free and unlimited.
+ * STORE.HYPIXEL.NET-style store: fully configurable product list (config.yml "store.products"). Every purchase
+ * charges the configured currency (bw = Bed Wars coins, sw = SkyWars coins, none = free).
  */
 public final class StoreService {
     public static final class Product {
@@ -44,7 +44,6 @@ public final class StoreService {
     private final CoreConfig coreConfig;
     private final List<Product> products = new ArrayList<Product>();
     public String title = ChatColor.BOLD + "SERVER STORE";
-    public boolean infiniteMode = false;
 
     public StoreService(JavaPlugin plugin, CoreConfig coreConfig) {
         this.plugin = plugin;
@@ -59,8 +58,6 @@ public final class StoreService {
         ConfigurationSection s = plugin.getConfig().getConfigurationSection("store");
         if (s != null) {
             title = CoreConfig.color(s.getString("title", "&e&lSERVER STORE"));
-            String mode = s.getString("mode", infiniteMode ? "infinite" : "real");
-            infiniteMode = "infinite".equalsIgnoreCase(mode) || "unlimited".equalsIgnoreCase(mode);
             ConfigurationSection ps = s.getConfigurationSection("products");
             if (ps != null) {
                 for (String key : ps.getKeys(false)) {
@@ -127,30 +124,20 @@ public final class StoreService {
         products.add(box);
     }
 
-    public boolean isInfinite() { return infiniteMode; }
-
-    public void setInfinite(boolean on) {
-        infiniteMode = on;
-        plugin.getConfig().set("store.mode", on ? "infinite" : "real");
-        try { plugin.saveConfig(); } catch (Throwable ignored) {}
-    }
-
     /** @return null on success, otherwise an error message for the player. */
     public String purchase(Player p, Product item) {
         if (item == null) return ChatColor.RED + "Unknown product.";
         ProfileServiceImpl ps = (ProfileServiceImpl) OpenHypixel.find(ProfileService.class);
         ProfileData d = ps == null ? null : ps.data(p);
         if (d == null) return ChatColor.RED + "Profile unavailable.";
-        if (!infiniteMode) {
-            double price = item.price;
-            if (price > 0) {
-                if ("bw".equals(item.currency)) {
-                    if (d.bwCoins < price) return ChatColor.RED + "Not enough Bed Wars coins! Need " + HypixelFormat.commas((long) price);
-                    d.bwCoins -= (long) price;
-                } else if ("sw".equals(item.currency)) {
-                    if (d.swCoins < price) return ChatColor.RED + "Not enough SkyWars coins! Need " + HypixelFormat.commas((long) price);
-                    d.swCoins -= (long) price;
-                }
+        double price = item.price;
+        if (price > 0) {
+            if ("bw".equals(item.currency)) {
+                if (d.bwCoins < price) return ChatColor.RED + "Not enough Bed Wars coins! Need " + HypixelFormat.commas((long) price);
+                d.bwCoins -= (long) price;
+            } else if ("sw".equals(item.currency)) {
+                if (d.swCoins < price) return ChatColor.RED + "Not enough SkyWars coins! Need " + HypixelFormat.commas((long) price);
+                d.swCoins -= (long) price;
             }
         }
         if (item.rank != null && !item.rank.isEmpty()) {
@@ -163,8 +150,7 @@ public final class StoreService {
             else if (line.startsWith("player:")) { p.performCommand(line.substring("player:".length()).trim()); continue; }
             try { Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line); } catch (Throwable ignored) {}
         }
-        p.sendMessage(ChatColor.GREEN + "You purchased " + item.name + ChatColor.GREEN + "!"
-                + (infiniteMode ? ChatColor.GRAY + " (infinite store)" : ""));
+        p.sendMessage(ChatColor.GREEN + "You purchased " + item.name + ChatColor.GREEN + "!");
         return null;
     }
 

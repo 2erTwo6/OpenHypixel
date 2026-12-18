@@ -12,7 +12,7 @@ import org.bukkit.event.inventory.ClickType;
 import java.util.ArrayList;
 import java.util.List;
 
-/** STORE.HYPIXEL.NET-style chest GUI: products, coin balance, real/infinite mode switch. */
+/** STORE.HYPIXEL.NET-style chest GUI: products and coin balance. */
 public final class StoreMenu {
     private final StoreService store;
 
@@ -26,9 +26,7 @@ public final class StoreMenu {
             List<String> lore = new ArrayList<String>();
             for (String line : item.description) lore.add(ChatColor.translateAlternateColorCodes('&', line));
             lore.add("");
-            if (store.isInfinite()) {
-                lore.add(ChatColor.GREEN + "FREE " + ChatColor.GRAY + "(infinite store)");
-            } else if (item.price <= 0) {
+            if (item.price <= 0) {
                 lore.add(ChatColor.GREEN + "FREE");
             } else {
                 String cur = "sw".equals(item.currency) ? "SkyWars Coins" : "Coins";
@@ -47,20 +45,6 @@ public final class StoreMenu {
         m.set(49, new ItemBuilder(Material.EMERALD).name(ChatColor.GOLD + "" + ChatColor.BOLD + "Your Coins")
                 .lore(ChatColor.GRAY + "Bed Wars Coins: " + ChatColor.GOLD + HypixelFormat.commas(store.balance(p, "bw")),
                         ChatColor.GRAY + "SkyWars Coins: " + ChatColor.GOLD + HypixelFormat.commas(store.balance(p, "sw"))).build());
-        final boolean inf = store.isInfinite();
-        m.set(48, new ItemBuilder(inf ? Material.NETHER_STAR : Material.GOLD_INGOT)
-                .name(ChatColor.GREEN + "Store Mode: " + (inf ? ChatColor.AQUA + "INFINITE" : ChatColor.GOLD + "REAL"))
-                .lore(ChatColor.GRAY + "Current mode: " + (inf ? "infinite shopping (free)" : "real (coins)"),
-                        ChatColor.YELLOW + "Click to toggle real / infinite").build(), new Menu.Click() {
-                    @Override public void click(Player pl, ClickType type) {
-                        if (!pl.isOp() && !pl.hasPermission("openhypixel.admin")) {
-                            pl.sendMessage(ChatColor.RED + "You do not have permission to change the store mode.");
-                            return;
-                        }
-                        store.setInfinite(!store.isInfinite());
-                        open(pl);
-                    }
-                });
         m.set(50, new ItemBuilder(Material.EMERALD_BLOCK).name(ChatColor.GOLD + "" + ChatColor.BOLD
                         + HypixelFormat.storeAddress().toUpperCase(java.util.Locale.ROOT))
                 .lore(ChatColor.GOLD + HypixelFormat.storeUrl()).build());

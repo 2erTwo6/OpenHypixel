@@ -83,11 +83,6 @@ public final class SkywarsListener implements Listener {
         }
         if (!(e.getEntity() instanceof Player)) return;
         Player victim = (Player) e.getEntity();
-        if (net.openhypixel.watchdog.AnticheatListener.infiniteHealth()) {
-            e.setCancelled(true);
-            if (e.getCause() == EntityDamageEvent.DamageCause.VOID) net.openhypixel.watchdog.AnticheatListener.rescue(victim);
-            return;
-        }
         SkywarsGame g = game(victim);
         if (g == null) return;
         if (g.state() != GameState.PLAYING || !g.isAlive(victim)) {
@@ -107,11 +102,6 @@ public final class SkywarsListener implements Listener {
     public void onLethal(EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player)) return;
         Player victim = (Player) e.getEntity();
-        if (net.openhypixel.watchdog.AnticheatListener.infiniteHealth()) {
-            e.setCancelled(true);
-            if (e.getCause() == EntityDamageEvent.DamageCause.VOID) net.openhypixel.watchdog.AnticheatListener.rescue(victim);
-            return;
-        }
         SkywarsGame g = game(victim);
         if (g == null || g.state() != GameState.PLAYING || !g.isAlive(victim)) return;
         boolean isVoid = e.getCause() == EntityDamageEvent.DamageCause.VOID;

@@ -166,6 +166,24 @@ public final class GameManagerImpl implements GameManager, Listener {
         return best;
     }
 
+    /**
+     * The fullest joinable game of a type that contains no real players. Used when real-player matching is off:
+     * a human must never be placed into a game that already has another human in it.
+     */
+    public Game findJoinableBotsOnly(GameType type) {
+        Game best = null;
+        int bestCount = -1;
+        for (Game g : games.values()) {
+            if (g.type() != type || !joinable(g)) continue;
+            boolean human = false;
+            for (Player p : g.players()) if (!CoreUtil.isBot(p)) { human = true; break; }
+            if (human) continue;
+            int c = g.players().size();
+            if (c > bestCount) { best = g; bestCount = c; }
+        }
+        return best;
+    }
+
     @Override
     public Game gameOf(Player player) {
         for (Game g : games.values()) {
@@ -214,13 +232,14 @@ public final class GameManagerImpl implements GameManager, Listener {
             leaveGame(player, current);
         }
         boolean human = !CoreUtil.isBot(player);
+        boolean botsOnly = human && !config.matchRealPlayers;
         if (!providers.containsKey(type.family)) {
             if (human) player.sendMessage(ChatColor.RED + "That game is currently unavailable!");
             return null;
         }
         Set<String> tried = new HashSet<>();
         for (int attempt = 0; attempt < 3; attempt++) {
-            Game g = findJoinable(type);
+            Game g = botsOnly ? findJoinableBotsOnly(type) : findJoinable(type);
             if (g != null && tried.contains(g.id())) g = null;
             // bots only join games that already exist: a requeueing bot must not spin up a new bot-only game
             // (that would keep games running forever with nobody watching; background-games covers that case)

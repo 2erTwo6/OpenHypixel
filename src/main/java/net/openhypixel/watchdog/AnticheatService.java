@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class AnticheatService {
     public enum Mode {
-        NONE, HYPIXEL2020, OPENHYPIXEL, VANILLA, VANILLA_EDIT, CUSTOM;
+        NONE, HYPIXEL2020, OPENHYPIXEL, HYPIXEL2026, VANILLA, VANILLA_EDIT, CUSTOM;
 
         public String id() { return name().toLowerCase(Locale.ROOT); }
 
@@ -38,6 +38,7 @@ public final class AnticheatService {
             String k = raw.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
             if (k.equals("VANILLAEDIT") || k.equals("VANILLA_FAST")) k = "VANILLA_EDIT";
             if (k.equals("WATCHDOG") || k.equals("2020") || k.equals("HYPIXEL_2020")) k = "HYPIXEL2020";
+            if (k.equals("H26") || k.equals("2026") || k.equals("HYPIXEL_2026")) k = "HYPIXEL2026";
             if (k.equals("STRICT") || k.equals("1_8_9") || k.equals("189")) k = "OPENHYPIXEL";
             if (k.equals("OFF") || k.equals("DISABLED")) k = "NONE";
             for (Mode m : values()) if (m.name().equals(k)) return m;
@@ -53,6 +54,12 @@ public final class AnticheatService {
     /** Vanilla profiles: only the basic movement checks (flying, creative fly, no fall). */
     private static final EnumSet<CheckType> VANILLA_CHECKS = EnumSet.of(
             CheckType.MOVING_SURVIVALFLY, CheckType.MOVING_CREATIVEFLY, CheckType.MOVING_NOFALL);
+    /** Hypixel2026 checks: detect the cheats of a 2026 hack client (HitBox, BackTrack, multi-target KillAura,
+     * GhostHand, Nuker and ChestAura), rebuilt from the client's own behaviour. Runs for the hypixel2026 profile
+     * (and, through FULL, for the 2020/openhypixel profiles). */
+    private static final EnumSet<CheckType> H26_CHECKS = EnumSet.of(
+            CheckType.FIGHT_HITBOX, CheckType.FIGHT_BACKTRACK, CheckType.FIGHT_MULTITARGET,
+            CheckType.FIGHT_GHOSTHAND, CheckType.BLOCKBREAK_NUKER, CheckType.INVENTORY_CHESTAURA);
 
     private final JavaPlugin plugin;
     private final File playersFile;
@@ -64,7 +71,6 @@ public final class AnticheatService {
     private final Map<UUID, EnumSet<Mode>> playerGame = new ConcurrentHashMap<UUID, EnumSet<Mode>>();
     private volatile boolean requirePermission;
     private volatile boolean banReal;
-    private volatile boolean infiniteHealth;
     private volatile EnumSet<CheckType> customChecks = EnumSet.noneOf(CheckType.class);
     private volatile boolean customHoverGap, customBhopGap, customVelocityGap, customNoFallGap, customCritsGap;
 
@@ -73,7 +79,7 @@ public final class AnticheatService {
         this.playersFile = new File(plugin.getDataFolder(), "anticheat-players.yml");
         this.defaultLobbyModes = EnumSet.of(Mode.HYPIXEL2020);
         this.defaultGameModes = EnumSet.of(Mode.OPENHYPIXEL);
-        this.requirePermission = true;
+        this.requirePermission = false;
         this.banReal = true;
         load();
     }
@@ -90,7 +96,6 @@ public final class AnticheatService {
             this.defaultGameModes = sanitize(gm);
             String bm = s.getString("ban-mode", banReal ? "real" : "none");
             this.banReal = !("none".equalsIgnoreCase(bm) || "off".equalsIgnoreCase(bm) || "false".equalsIgnoreCase(bm));
-            this.infiniteHealth = s.getBoolean("infinite-health", infiniteHealth);
             ConfigurationSection c = s.getConfigurationSection("custom");
             if (c != null) {
                 EnumSet<CheckType> checks = EnumSet.noneOf(CheckType.class);
@@ -152,7 +157,6 @@ public final class AnticheatService {
         plugin.getConfig().set("anticheat.game", modeIds(defaultGameModes));
         plugin.getConfig().set("anticheat.require-permission", requirePermission);
         plugin.getConfig().set("anticheat.ban-mode", banReal ? "real" : "none");
-        plugin.getConfig().set("anticheat.infinite-health", infiniteHealth);
         try { plugin.saveConfig(); } catch (Throwable ignored) { return false; }
         return true;
     }
@@ -223,9 +227,7 @@ public final class AnticheatService {
     public boolean requirePermission() { return requirePermission; }
     public void setRequirePermission(boolean v) { this.requirePermission = v; }
     public boolean banReal() { return banReal; }
-    public boolean infiniteHealth() { return infiniteHealth; }
     public void setBanReal(boolean real) { this.banReal = real; }
-    public void setInfiniteHealth(boolean on) { this.infiniteHealth = on; }
 
     /** True if this sender may change their own anticheat mode (admin, or any player when require-permission is off). */
     public boolean canSwitch(CommandSender sender) {
@@ -351,6 +353,10 @@ public final class AnticheatService {
         for (Mode m : modes) {
             if (m == Mode.NONE) continue;
             if (FULL.contains(m)) return true;
+            if (m == Mode.HYPIXEL2026) {
+                if (H26_CHECKS.contains(t)) return true;
+                continue;
+            }
             if (m == Mode.VANILLA || m == Mode.VANILLA_EDIT) {
                 if (VANILLA_CHECKS.contains(t)) return true;
             } else if (m == Mode.CUSTOM) {

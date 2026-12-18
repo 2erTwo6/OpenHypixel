@@ -52,4 +52,18 @@ public final class BlockBreakData {
         }
         return null;
     }
+
+    // ---- Hypixel2026 Nuker ----
+    public static final int NUKER_SIZE = 16;
+    public final long[] nukerMs = new long[NUKER_SIZE];
+    public final int[] nukerX = new int[NUKER_SIZE], nukerY = new int[NUKER_SIZE], nukerZ = new int[NUKER_SIZE];
+    public int nukerHead, nukerCount;
+
+    /** Record a completed block break for the Nuker rate / spread check. */
+    public void nuker(int x, int y, int z, long now) {
+        nukerMs[nukerHead] = now;
+        nukerX[nukerHead] = x; nukerY[nukerHead] = y; nukerZ[nukerHead] = z;
+        nukerHead = (nukerHead + 1) % NUKER_SIZE;
+        if (nukerCount < NUKER_SIZE) nukerCount++;
+    }
 }

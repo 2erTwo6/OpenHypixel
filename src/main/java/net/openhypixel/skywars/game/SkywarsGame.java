@@ -572,8 +572,7 @@ public final class SkywarsGame implements SkywarsView {
                 }
             } else if (alive.contains(u) && state == GameState.PLAYING) {
                 if (y < 0) {
-                    if (net.openhypixel.watchdog.AnticheatListener.infiniteHealth()) net.openhypixel.watchdog.AnticheatListener.rescue(p);
-                    else eliminate(p, DeathCause.VOID, recentAttacker(p), false, false);
+                    eliminate(p, DeathCause.VOID, recentAttacker(p), false, false);
                 }
             } else if (y < 0) {
                 exemptMoving(p, 3000);

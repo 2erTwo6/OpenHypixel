@@ -16,16 +16,16 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * /anticheat: per-player anticheat mode switching (independent setting per player), server defaults, ban mode,
- * infinite health and reload. Admins can change defaults/ban/health/reload and other players' modes.
+ * /anticheat: per-player anticheat mode switching (independent setting per player), server defaults, ban
+ * mode and reload. Admins can change defaults/ban/reload and other players' modes.
  * Whether players need a permission to change their own mode is controlled by anticheat.require-permission.
  */
 public final class AnticheatCommand implements CommandExecutor, TabCompleter {
     private static final String P = ChatColor.AQUA + "[AC] " + ChatColor.GRAY;
     private static final List<String> MODES = Arrays.asList(
-            "none", "hypixel2020", "openhypixel", "vanilla", "vanilla-edit", "custom");
+            "none", "hypixel2020", "openhypixel", "hypixel2026", "vanilla", "vanilla-edit", "custom");
     private static final List<String> SUBS = Arrays.asList(
-            "status", "list", "reset", "lobby", "game", "default", "player", "ban", "health", "reload");
+            "status", "list", "reset", "lobby", "game", "default", "player", "ban", "reload");
 
     private final AnticheatService ac;
 
@@ -61,16 +61,6 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             ac.save();
-            return true;
-        }
-        if (sub.equals("health")) {
-            if (!requireAdmin(sender)) return true;
-            if (args.length < 2) { sender.sendMessage(P + "Infinite health: " + (ac.infiniteHealth() ? ChatColor.GREEN + "on" : ChatColor.RED + "off")); return true; }
-            String v = args[1].toLowerCase(Locale.ROOT);
-            boolean on = v.equals("on") || v.equals("true") || v.equals("1");
-            ac.setInfiniteHealth(on);
-            ac.save();
-            sender.sendMessage(P + "Infinite health: " + (on ? ChatColor.GREEN + "on" : ChatColor.RED + "off"));
             return true;
         }
         if (sub.equals("default")) {
@@ -216,8 +206,7 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(P + "Setting permission: " + (ac.requirePermission()
                 ? ChatColor.YELLOW + "required (" + AnticheatService.SWITCH_PERMISSION + ")"
                 : ChatColor.GREEN + "open (any player can change their own mode)"));
-        s.sendMessage(P + "Ban mode: " + (ac.banReal() ? ChatColor.GREEN + "real" : ChatColor.YELLOW + "none")
-                + ChatColor.GRAY + " | Infinite health: " + (ac.infiniteHealth() ? ChatColor.GREEN + "on" : ChatColor.RED + "off"));
+        s.sendMessage(P + "Ban mode: " + (ac.banReal() ? ChatColor.GREEN + "real" : ChatColor.YELLOW + "none"));
         if (s instanceof Player) {
             Player p = (Player) s;
             s.sendMessage(P + "You (" + (ac.inGame(p) ? "game" : "lobby") + "): " + ChatColor.WHITE + ac.effectiveModeList(p)
@@ -226,7 +215,7 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(ChatColor.GRAY + "/anticheat <modes> | lobby <modes|reset> | game <modes|reset> | reset");
         if (ac.isAdmin(s)) {
             s.sendMessage(ChatColor.GRAY + "/anticheat default <lobby|game> <modes> | player <player> <lobby|game|auto> <modes|reset>");
-            s.sendMessage(ChatColor.GRAY + "/anticheat ban <none|real> | health <on|off> | reload");
+            s.sendMessage(ChatColor.GRAY + "/anticheat ban <none|real> | reload");
         }
     }
 
@@ -235,6 +224,7 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(P + "none" + ChatColor.DARK_GRAY + " - no checks");
         s.sendMessage(P + "hypixel2020" + ChatColor.DARK_GRAY + " - 2020 Watchdog profile (all checks, legacy gaps, no anti-knockback)");
         s.sendMessage(P + "openhypixel" + ChatColor.DARK_GRAY + " - strict profile (all checks incl. anti-knockback / Velocity)");
+        s.sendMessage(P + "hypixel2026" + ChatColor.DARK_GRAY + " - Hypixel2026 profile: rebuilt from a 2026 hack client (HitBox, BackTrack, multi-target KillAura, GhostHand, Nuker, ChestAura)");
         s.sendMessage(P + "vanilla" + ChatColor.DARK_GRAY + " - vanilla checks only (flight, creative fly, no fall); flight allowed");
         s.sendMessage(P + "vanilla-edit" + ChatColor.DARK_GRAY + " - vanilla checks, flight blocked (same flight handling as Hypixel2020)");
         s.sendMessage(P + "custom" + ChatColor.DARK_GRAY + " - check list from anticheat.custom.checks");
@@ -258,8 +248,6 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
             for (String o : opts) if (o.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(o);
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("ban"))) {
             for (String x : Arrays.asList("none", "real")) if (x.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(x);
-        } else if (args.length == 2 && args[0].equalsIgnoreCase("health")) {
-            for (String x : Arrays.asList("on", "off")) if (x.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(x);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("default")) {
             for (String x : Arrays.asList("lobby", "game")) if (x.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(x);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("player")) {

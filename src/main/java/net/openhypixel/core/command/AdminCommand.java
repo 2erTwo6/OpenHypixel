@@ -33,7 +33,7 @@ public final class AdminCommand implements TabExecutor {
     private static final Pattern DATE = Pattern.compile("\\d{2}/\\d{2}/\\d{2}");
     private static final List<String> SUBS = Arrays.asList("games", "create", "start", "fill", "bots", "watch", "reload", "date",
             "rank", "level", "build", "setspawn", "npc", "cheaters", "fillspeed", "background",
-            "store", "anticheat", "banmode", "health", "countmode", "rotation", "givecoins", "join");
+            "store", "anticheat", "banmode", "health", "countmode", "rotation", "givecoins", "join", "match");
     private final Core core;
 
     public AdminCommand(Core core) { this.core = core; }
@@ -139,15 +139,9 @@ public final class AdminCommand implements TabExecutor {
             }
             case "store": {
                 if (s instanceof Player) {
-                    if (a.length >= 2 && a[1].equalsIgnoreCase("mode") && a.length >= 3) {
-                        boolean inf = a[2].equalsIgnoreCase("infinite") || a[2].equalsIgnoreCase("free");
-                        core.store.setInfinite(inf);
-                        s.sendMessage(g("Store mode: " + (inf ? "infinite" : "real")));
-                    } else {
-                        new net.openhypixel.core.store.StoreMenu(core.store).open((Player) s);
-                    }
+                    new net.openhypixel.core.store.StoreMenu(core.store).open((Player) s);
                 } else {
-                    s.sendMessage(g("Store mode: " + (core.store.isInfinite() ? "infinite" : "real") + " (" + core.store.products().size() + " products)"));
+                    s.sendMessage(g("Store: " + core.store.products().size() + " products."));
                 }
                 return true;
             }
@@ -165,16 +159,6 @@ public final class AdminCommand implements TabExecutor {
                 ac.setBanReal(real);
                 ac.save();
                 s.sendMessage(g("Ban mode set to " + (real ? "real" : "none")));
-                return true;
-            }
-            case "health": {
-                net.openhypixel.watchdog.AnticheatService ac = anticheat();
-                if (ac == null) { s.sendMessage(r("Watchdog module not loaded.")); return true; }
-                if (a.length < 2) { s.sendMessage(g("Infinite health: " + (ac.infiniteHealth() ? "on" : "off"))); return true; }
-                boolean on = a[1].equalsIgnoreCase("on") || a[1].equalsIgnoreCase("true") || a[1].equals("1");
-                ac.setInfiniteHealth(on);
-                ac.save();
-                s.sendMessage(g("Infinite health " + (on ? "enabled" : "disabled")));
                 return true;
             }
             case "countmode": {
@@ -291,6 +275,16 @@ public final class AdminCommand implements TabExecutor {
                 s.sendMessage(g("Background bot-only games set to " + core.config.backgroundGames));
                 return true;
             }
+            case "match": {
+                if (a.length < 2) { s.sendMessage(g("Real-player matching: " + (core.config.matchRealPlayers ? "on" : "off"))); return true; }
+                boolean on = a[1].equalsIgnoreCase("on") || a[1].equalsIgnoreCase("true");
+                core.config.matchRealPlayers = on;
+                core.plugin.getConfig().set("core.match-real-players", on);
+                core.plugin.saveConfig();
+                s.sendMessage(g("Real-player matching " + (on ? "enabled" : "disabled") + " (humans "
+                        + (on ? "match each other" : "only ever play with bots") + ")"));
+                return true;
+            }
             default:
                 help(s);
                 return true;
@@ -333,6 +327,7 @@ public final class AdminCommand implements TabExecutor {
         s.sendMessage(ChatColor.YELLOW + "/openhypixel cheaters <%> | fillspeed <x> | background <n>");
         s.sendMessage(ChatColor.YELLOW + "/openhypixel store | anticheat [args] | banmode <none|real> | health <on|off>");
         s.sendMessage(ChatColor.YELLOW + "/openhypixel countmode <fixed|dynamic|fake> [n] | rotation <on|off>");
+        s.sendMessage(ChatColor.YELLOW + "/openhypixel match <on|off>" + ChatColor.GRAY + " - match real players together (off = humans only play with bots)");
         s.sendMessage(ChatColor.YELLOW + "/openhypixel build | setspawn | npc <id> | reload");
     }
 
@@ -375,6 +370,8 @@ public final class AdminCommand implements TabExecutor {
             } else if (sub.equals("countmode")) {
                 for (String x : Arrays.asList("fixed", "dynamic", "fake")) if (x.startsWith(a[1].toLowerCase())) out.add(x);
             } else if (sub.equals("rotation")) {
+                for (String x : Arrays.asList("on", "off")) if (x.startsWith(a[1].toLowerCase())) out.add(x);
+            } else if (sub.equals("match")) {
                 for (String x : Arrays.asList("on", "off")) if (x.startsWith(a[1].toLowerCase())) out.add(x);
             } else if (sub.equals("anticheat")) {
                 for (String x : Arrays.asList("status", "list", "reset", "lobby", "game", "default", "player", "ban", "health", "reload", "none", "hypixel2020", "openhypixel", "vanilla", "vanilla-edit", "custom")) if (x.startsWith(a[1].toLowerCase())) out.add(x);

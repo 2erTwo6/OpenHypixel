@@ -25,11 +25,6 @@ final class Combat {
     static void onPlayerDamage(final BedwarsGame g, final Player p, EntityDamageEvent e) {
         BwPlayer v = g.data(p);
         DamageCause cause = e.getCause();
-        if (net.openhypixel.watchdog.AnticheatListener.infiniteHealth()) {
-            e.setCancelled(true);
-            if (cause == DamageCause.VOID) net.openhypixel.watchdog.AnticheatListener.rescue(p);
-            return;
-        }
         if (v == null || g.state != GameState.PLAYING || !v.playing() || v.team == null) {
             e.setCancelled(true);
             if (cause == DamageCause.VOID) {

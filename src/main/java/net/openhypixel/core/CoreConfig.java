@@ -55,6 +55,10 @@ public final class CoreConfig {
     public String npcSkinBedwars = "", npcSkinSkywars = "";
     /** Players connecting from this machine (localhost) are made op on join, so a fresh server is usable at once. */
     public boolean opLocalPlayers = true;
+    /** Match real players together. false = humans only ever share a game with bots (never other humans). */
+    public boolean matchRealPlayers = true;
+    /** Simulated server latency set by /setping (ms); used everywhere a ping is shown or tolerated. */
+    public int simulatedPing = 0;
 
     private JavaPlugin plugin;
 
@@ -151,6 +155,9 @@ public final class CoreConfig {
         npcSkinBedwars = c.getString("npc-skins.bedwars", "");
         npcSkinSkywars = c.getString("npc-skins.skywars", "");
         opLocalPlayers = c.getBoolean("op-local-players", opLocalPlayers);
+        matchRealPlayers = c.getBoolean("match-real-players", matchRealPlayers);
+        simulatedPing = Math.max(0, Math.min(1000, c.getInt("simulated-ping", simulatedPing)));
+        CoreUtil.simulatedPingMs = simulatedPing;
     }
 
     /** Persist the fake date (used by /openhypixel date). */

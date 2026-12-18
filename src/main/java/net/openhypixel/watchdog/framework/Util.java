@@ -26,6 +26,8 @@ public final class Util {
                 if (b != null && b.profile() != null) ping = Math.max(ping, b.profile().pingMs);
             } catch (Throwable ignored) {}
         }
+        int sim = net.openhypixel.core.CoreUtil.simulatedPingMs;
+        if (sim > 0) ping = Math.max(ping, sim);
         return Math.max(0, Math.min(ping, 1000));
     }
 

@@ -843,9 +843,7 @@ public final class BedwarsGame implements BedwarsView {
             invisibilityArmor();
             for (BwPlayer bp : new ArrayList<>(players.values())) {
                 if (bp.player.getLocation().getY() < 0) {
-                    if (bp.playing() && net.openhypixel.watchdog.AnticheatListener.infiniteHealth()) {
-                        net.openhypixel.watchdog.AnticheatListener.rescue(bp.player);
-                    } else if (bp.playing()) handleDeath(bp, DamageCause.VOID);
+                    if (bp.playing()) handleDeath(bp, DamageCause.VOID);
                     else bp.player.teleport(spectatorSpawn);
                 }
             }
