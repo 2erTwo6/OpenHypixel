@@ -25,7 +25,6 @@ public final class WatchdogModule implements Module {
     private PacketRouter router;
     private AnticheatListener acListener;
     private net.openhypixel.watchdog.punish.BanSimulator banSimulator;
-    private net.openhypixel.watchdog.fog.FogOfWar fog;
 
     @Override public String name() { return "watchdog"; }
 
@@ -43,12 +42,6 @@ public final class WatchdogModule implements Module {
         FightChecks.register(service, router, plugin);
         InventoryChecks.register(service, router, plugin);
         PacketHub.register(router);
-
-        // Fog of war (experimental, off by default): only send a client the positions of players it can see.
-        fog = new net.openhypixel.watchdog.fog.FogOfWar(plugin);
-        service.anticheat().setFog(fog);
-        PacketHub.register(fog);
-        fog.start();
 
         WatchdogCommand wd = new WatchdogCommand(service);
         PluginCommand c = plugin.getCommand("wd");
@@ -86,10 +79,6 @@ public final class WatchdogModule implements Module {
         try { if (banSimulator != null) banSimulator.stop(); } catch (Throwable ignored) {}
         try { if (acListener != null) acListener.stop(); } catch (Throwable ignored) {}
         try { MovingChecks.shutdown(); } catch (Throwable ignored) {}
-        if (fog != null) {
-            try { fog.stop(); } catch (Throwable ignored) {}
-            PacketHub.unregister(fog);
-        }
         if (router != null) PacketHub.unregister(router);
         if (service != null) service.shutdown(); // unregisters only this module's listeners/tasks
     }

@@ -301,14 +301,6 @@ anticheat:
   #  solo_normal: [openhypixel]
   require-permission: false
   ban-mode: real
-  # Fog of war (EXPERIMENTAL, off by default): the server only sends a client the position updates of players it
-  # can actually see (in the player's field of view and a clear line of sight within 64 blocks); updates of hidden
-  # players are dropped. Hypixel has not applied a fog of war to every mode yet, so this may be rolled back —
-  # enable at your own risk. fog-fov is the horizontal field of view (degrees) used to decide whether the player is
-  # actually looking at the target (180 = the ESP-style wide view the cheater uses).
-  fog-of-war: false
-  fog-fov: 180
-  fog-fov-vertical: 90
   custom:
     checks: [SURVIVALFLY, VELOCITY]
     legacy-hover-gap: false
