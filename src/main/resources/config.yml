@@ -62,6 +62,21 @@ core:
     interval-seconds: 60
     game: bw
 
+  # Anticheat test server (ACTest) - a separate world to try to cheat against your own profile.
+  #   bridge-x0/x1/z0/z1: the bridging area next to the platform (world coordinates)
+  #   bridge-y0/y1:       how high built blocks are cleared on a reset
+  #   reset-seconds: 30   how often the bridging area is reset
+  #   zombies: 2          immobile zombies that only knock back (damage targets)
+  actest:
+    bridge-x0: 14
+    bridge-x1: 46
+    bridge-z0: -8
+    bridge-z1: 8
+    bridge-y0: 64
+    bridge-y1: 80
+    reset-seconds: 30
+    zombies: 2
+
   # Legacy alias for players.count-mode: fake. Kept for compatibility; prefer the players section below.
   fake-player-counts: false
 

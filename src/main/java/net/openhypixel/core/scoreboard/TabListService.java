@@ -170,8 +170,8 @@ public final class TabListService implements Listener {
             putViewer(viewer, o, seen, want, want);
         }
         // Lobby tab padding: fake names (no entities) so the lobby looks busy; real bots load only in games.
-        // The ATest world is a bare test platform, so it never gets padding.
-        if (viewerGame == null && !isATest(viewer.getWorld())) addFake(viewer, seen, present, fake);
+        // The ACTest world is a bare test platform, so it never gets padding.
+        if (viewerGame == null && !isACTest(viewer.getWorld())) addFake(viewer, seen, present, fake);
         // players no longer in the viewer's set (left the world / the game / went offline)
         for (UUID id : new ArrayList<UUID>(seen.keySet())) {
             if (present.contains(id)) continue;
@@ -191,8 +191,8 @@ public final class TabListService implements Listener {
         }
     }
 
-    private static boolean isATest(World w) {
-        return w != null && w.getName().equalsIgnoreCase(net.openhypixel.core.actest.ATestService.WORLD_NAME);
+    private static boolean isACTest(World w) {
+        return w != null && w.getName().equalsIgnoreCase(net.openhypixel.core.actest.ACTestService.WORLD_NAME);
     }
 
     // ------------------------------------------------------------------ fake tab entries

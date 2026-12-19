@@ -20,7 +20,7 @@ OpenHypixel is the **best recreation of Hypixel's summer-2020 Bed Wars / SkyWars
 |---|---|---|
 | **Anticheat** | Fixed to the Hypixel2020 profile, **not configurable**. | **Configurable per player and per scope**: `none`, `vanilla`, `vanilla-edit`, `hypixel2020`, `openhypixel`, `hypixel2026`, `custom`. |
 | **Anticheat test server** | None. | **`/actest`** — a separate world to try to cheat and see the Watchdog catch it. |
-| **Experience** | Poor: one anticheat, no way to test a profile against a cheater. | **Good**: pick your profile, verify it on the ATest server, per-player settings that stick. |
+| **Experience** | Poor: one anticheat, no way to test a profile against a cheater. | **Good**: pick your profile, verify it on the ACTest server, per-player settings that stick. |
 
 ## Features
 
@@ -65,7 +65,7 @@ Also configurable: server default profiles for lobby and game, `anticheat.requir
 
 To make the network feel alive, `watchdog.random-ban-bots` (off by default) has the Watchdog catch one bot every few minutes: a real "[WD] ... was banned" alert, the "A player has been removed from your game." message in its game and the Hypixel ban screen all fire. It never bans a real player.
 
-The **anticheat test server** (`/actest`) is a separate, empty world (neither a lobby nor a game) on a stone platform. Teleport there and try to cheat: your own anticheat profile catches it there exactly like in a real match, without touching the normal lobbies or games. `/actest leave` returns to the main lobby.
+The **anticheat test server** (`/actest`) is a separate, empty world (neither a lobby nor a game) on a stone platform. Teleport there and try to cheat: your own anticheat profile catches it there exactly like in a real match, without touching the normal lobbies or games. Your inventory is cleared on arrival (so nothing is smuggled in) and your scoreboard and tab list switch to the test server. `/i` gives a preset kit (diamond sword, golden apples, bow & arrows, ender pearls, blocks, ...), `/give <item> <amount>` gives any item, a **bridging area** next to the platform is reset every 30 seconds (`core.actest`), and a few immobile **zombies that only knock back** (no damage) stand there as targets. Every Watchdog flag is shown to you live with its violation level, both in chat and on the scoreboard. `/actest leave` returns to the main lobby.
 
 ### Store GUI
 
@@ -191,6 +191,8 @@ Requires OP or `openhypixel.admin`.
 | `/wd top` | All-time Watchdog violation leaderboard |
 | `/lb <bw\|sw> [stat]` | Player stats leaderboard (wins by default; also kills, finalkills, beds, coins, star / level) |
 | `/actest [leave\|rebuild]` | Anticheat test server (separate world, try to cheat and see Watchdog catch it) |
+| `/i` | Preset anticheat test kit (diamond sword, golden apples, ...) on the ATest server |
+| `/give <item> [amount]` | Give yourself an item on the ATest server (overrides vanilla /give there) |
 | `/ping` | Show your latency |
 | `/setping <ms\|reset>` | Set a simulated server latency for testing |
 | `/store` | Open the server store GUI (alias `/shopgui`) |

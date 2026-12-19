@@ -101,7 +101,10 @@ public final class CoreModule implements Module {
         command(plugin, "ping", new net.openhypixel.core.command.PingCommand(core));
         command(plugin, "setping", new net.openhypixel.core.command.PingCommand(core));
         command(plugin, "lb", new net.openhypixel.core.command.LeaderboardCommand(core));
-        command(plugin, "actest", new net.openhypixel.core.command.ATestCommand(core));
+        net.openhypixel.core.command.ACTestCommand atestCmd = new net.openhypixel.core.command.ACTestCommand(core);
+        command(plugin, "actest", atestCmd);
+        command(plugin, "i", atestCmd);
+        command(plugin, "give", atestCmd);
         AdminCommand admin = new AdminCommand(core);
         PluginCommand h = plugin.getCommand("openhypixel");
         if (h != null) { h.setExecutor(admin); h.setTabCompleter(admin); }
@@ -121,6 +124,8 @@ public final class CoreModule implements Module {
                     core.leaderboardDisplay.configure(plugin.getConfig().getConfigurationSection("core.leaderboard-display"));
                     core.leaderboardDisplay.start();
                 }
+                core.atest.configure(plugin.getConfig().getConfigurationSection("core.actest"));
+                core.atest.start();
             }
         });
         Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
@@ -145,6 +150,7 @@ public final class CoreModule implements Module {
         try { core.games.shutdownAll(); } catch (Throwable ignored) {}
         try { core.npcs.stop(); } catch (Throwable ignored) {}
         try { if (core.leaderboardDisplay != null) core.leaderboardDisplay.stop(); } catch (Throwable ignored) {}
+        try { core.atest.stop(); } catch (Throwable ignored) {}
         core.profiles.saveAll();
         if (injector != null) injector.uninjectAll();
         if (tabList != null) tabList.stop();

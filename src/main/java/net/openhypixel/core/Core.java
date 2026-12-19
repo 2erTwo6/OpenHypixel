@@ -25,7 +25,7 @@ public final class Core {
     public LobbyBots lobbyBots;
     public net.openhypixel.core.scoreboard.TabListService tabList;
     public net.openhypixel.core.lobby.LeaderboardDisplay leaderboardDisplay;
-    public final net.openhypixel.core.actest.ATestService atest;
+    public final net.openhypixel.core.actest.ACTestService atest;
 
     public Core(JavaPlugin plugin, CoreConfig config) {
         this.plugin = plugin;
@@ -36,7 +36,7 @@ public final class Core {
         this.filler = new BotQueueFiller(plugin, config, games);
         this.counts = new PlayerCounts(config, games);
         this.store = new net.openhypixel.core.store.StoreService(plugin, config);
-        this.atest = new net.openhypixel.core.actest.ATestService(this);
+        this.atest = new net.openhypixel.core.actest.ACTestService(this);
         games.setFiller(filler);
     }
 }
