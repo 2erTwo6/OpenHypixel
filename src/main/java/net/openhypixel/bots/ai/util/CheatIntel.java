@@ -52,6 +52,19 @@ public final class CheatIntel {
     public static boolean suspicious(Player p) { return score(p) >= SUSPICIOUS; }
 
     /**
+     * Whether the external nopp anticheat is actually installed and enabled (its Nopp service instance exists).
+     * Reflective, safe: false when absent.
+     */
+    public static boolean noppLoaded() {
+        if (!probeNopp()) return false;
+        try {
+            return noppGet.invoke(null) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
      * Turn nopp's per-player scanning on/off. Called when a player switches anticheat modes: choosing the nopp mode
      * makes nopp track them (they were not scanned by default), anything else turns it back off. Reflective, safe.
      */

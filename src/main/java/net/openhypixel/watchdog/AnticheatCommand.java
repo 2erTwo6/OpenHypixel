@@ -196,6 +196,11 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
             s.sendMessage(P + ChatColor.RED + "'none' cannot be combined with other modes.");
             return null;
         }
+        if (modes.contains(Mode.NOPP) && !net.openhypixel.bots.ai.util.CheatIntel.noppLoaded()) {
+            s.sendMessage(P + ChatColor.RED + "Nopp anticheat is not installed or not loaded. Download it here: "
+                    + ChatColor.YELLOW + "https://github.com/848488489-ff/Nopp-AntiCheat");
+            return null;
+        }
         return modes;
     }
 
