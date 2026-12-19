@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicLongArray;
  * thread; everything else belongs to the main thread.
  */
 final class MovingData {
-    static final double HBUF_MAX = 0.15;
+    static final double HBUF_MAX = 0.30;
     static final double VBUF_MAX = 0.06;
 
     final UUID uuid;

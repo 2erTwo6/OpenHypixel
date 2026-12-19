@@ -98,7 +98,7 @@ final class SurvivalFly {
             }
         }
         double hBase = Math.max(hNormal, hSet);
-        double hLimit = (hBase + hAdd + extra) * 1.003 + 0.0015;
+        double hLimit = (hBase + hAdd + extra) * 1.01 + 0.0015;
         if ((water || lava) && hLimit < 0.12 + extra) hLimit = 0.12 + extra;
         hLimit = Math.max(hLimit, legacyBunny(eng, c, d, jumped, water || lava || f.web || f.climbable, extra));
 

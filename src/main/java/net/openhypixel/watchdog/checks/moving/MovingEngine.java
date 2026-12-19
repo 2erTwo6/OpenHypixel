@@ -3,6 +3,9 @@ package net.openhypixel.watchdog.checks.moving;
 import net.openhypixel.api.packet.PacketHub;
 import net.openhypixel.api.watchdog.CheckType;
 import net.openhypixel.api.watchdog.WatchdogService;
+import net.openhypixel.api.OpenHypixel;
+import net.openhypixel.api.game.Game;
+import net.openhypixel.api.game.GameManager;
 import net.openhypixel.watchdog.checks.net.FlagDispatcher;
 import net.openhypixel.watchdog.checks.net.NetChecks;
 import net.openhypixel.watchdog.checks.net.PacketClock;
@@ -101,7 +104,7 @@ final class MovingEngine {
         d.prevTickSeq = 0;
         d.leniencyTicks = 3;
         if (awaitTeleport) d.teleports.add(l.getX(), l.getY(), l.getZ());
-        d.flyGraceUntil = System.currentTimeMillis() + 2000;
+        d.flyGraceUntil = System.currentTimeMillis() + 1000;
         data.put(p.getUniqueId(), d);
         return d;
     }
@@ -130,6 +133,19 @@ final class MovingEngine {
     /** True if the player's profile forbids flight (SurvivalFly instead of the lenient CreativeFly). */
     boolean noFlight(Player p) {
         return wd == null || wd.anticheat() == null || wd.anticheat().noFlight(p);
+    }
+
+    /** True while the player is a spectator inside a running game (games give them flight, so it is not cheating). */
+    boolean spectator(Player p) {
+        if (p == null) return false;
+        try {
+            GameManager gm = OpenHypixel.find(GameManager.class);
+            if (gm != null) {
+                Game g = gm.gameOf(p);
+                if (g != null && g.isSpectator(p)) return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     boolean active(Player p, CheckType t) {

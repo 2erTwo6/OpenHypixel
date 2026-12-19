@@ -827,7 +827,6 @@ public final class SkywarsGame implements SkywarsView {
         p.setFireTicks(0);
         p.setFallDistance(0f);
         p.setVelocity(new Vector(0, 0, 0));
-        exemptMoving(p, 60L * 60L * 1000L);
         p.setAllowFlight(true);
         p.setFlying(true);
         p.spigot().setCollidesWithEntities(false);

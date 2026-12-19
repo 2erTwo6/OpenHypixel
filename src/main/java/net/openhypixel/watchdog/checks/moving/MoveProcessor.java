@@ -161,7 +161,7 @@ final class MoveProcessor {
         }
         c.legacyHover = eng.legacy(c.player, "hover") && legacyHoverPattern(c, d);
         VelocityCheck.check(eng, c);
-        if (c.flyingMode && !c.creativeLike && eng.noFlight(c.player)) {
+        if (c.flyingMode && !c.creativeLike && eng.noFlight(c.player) && !eng.spectator(c.player)) {
             // Flying where the profile forbids it (survival/adventure flight, e.g. a fly hack or leftover op
             // flight): flag the flight itself — SurvivalFly's speed model would accept a slow vertical/hover
             // flight (dy 0.375 < jump 0.42), so the mere act of flying in a no-flight profile is a violation.
