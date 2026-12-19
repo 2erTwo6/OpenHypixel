@@ -359,13 +359,14 @@ final class GameListener implements Listener {
                 return;
             }
         }
-        if (a == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null) {
+        if (e.getClickedBlock() != null && (a == Action.RIGHT_CLICK_BLOCK || a == Action.LEFT_CLICK_BLOCK)) {
             Block b = e.getClickedBlock();
+            boolean rightClick = a == Action.RIGHT_CLICK_BLOCK;
             switch (b.getType()) {
                 case BED_BLOCK:
                 case WORKBENCH: case FURNACE: case BURNING_FURNACE: case ENCHANTMENT_TABLE: case ANVIL:
                 case BREWING_STAND: case BEACON: case HOPPER: case DROPPER: case DISPENSER: case CAULDRON:
-                    e.setUseInteractedBlock(Event.Result.DENY);
+                    if (rightClick) e.setUseInteractedBlock(Event.Result.DENY);
                     break;
                 case CHEST: case TRAPPED_CHEST: case ENDER_CHEST: {
                     if (b.getType() != Material.ENDER_CHEST) {
@@ -377,16 +378,29 @@ final class GameListener implements Listener {
                             break;
                         }
                     }
-                    // Deposit a held item into the team chest (or your ender chest) instead of opening it.
-                    if (item != null && item.getType() != Material.AIR && item.getType() != Material.BED) {
+                    if (a == Action.LEFT_CLICK_BLOCK) {
+                        // Left-clicking a chest is the deposit action: a held item goes into the team/ender chest,
+                        // an empty hand opens it. Stops the default digging so the chest is never mined.
                         e.setCancelled(true);
-                        depositHand(p, b, item);
+                        e.setUseInteractedBlock(Event.Result.DENY);
+                        if (item != null && item.getType() != Material.AIR && item.getType() != Material.BED) {
+                            depositHand(p, b, item);
+                        } else {
+                            openChest(p, b);
+                        }
                     }
+                    // Right-clicking a chest opens it normally (vanilla behaviour, no deposit).
                     break;
                 }
                 default: break;
             }
         }
+    }
+
+    /** Open a world chest / the player's ender chest (left-click empty hand). */
+    private static void openChest(Player p, Block b) {
+        if (b.getType() == Material.ENDER_CHEST) p.openInventory(p.getEnderChest());
+        else p.openInventory(((org.bukkit.block.Chest) b.getState()).getBlockInventory());
     }
 
     /** Team chests sit next to each island spawn. */
