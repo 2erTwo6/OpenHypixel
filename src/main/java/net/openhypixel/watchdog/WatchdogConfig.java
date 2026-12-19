@@ -114,6 +114,7 @@ public final class WatchdogConfig {
         m.put(CheckType.BLOCKBREAK_REACH, CheckSettings.of("cancel vl>5 cancel log:0:3 alert:0:3 vl>35 cancel log alert ban", 0.98, 0.05));
         m.put(CheckType.BLOCKBREAK_DIRECTION, CheckSettings.of("cancel vl>5 cancel log:0:3 alert:0:3 vl>35 cancel log alert ban", 0.97, 0.05));
         m.put(CheckType.BLOCKBREAK_NOSWING, CheckSettings.of("cancel vl>3 cancel log:0:5 alert:0:5 vl>25 cancel log alert ban", 0.97, 0.05));
+        m.put(CheckType.BLOCKBREAK_XRAY, CheckSettings.of("cancel vl>4 cancel log:0:3 alert:0:3 vl>30 cancel log alert ban", 0.96, 0.08));
 
         // ---- inventory ----
         m.put(CheckType.INVENTORY_FASTCLICK, CheckSettings.of("cancel vl>5 cancel log:0:3 alert:0:3 vl>40 cancel log alert ban", 0.97, 0.1));

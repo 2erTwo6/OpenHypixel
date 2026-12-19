@@ -60,6 +60,13 @@ public final class AnticheatService {
     private static final EnumSet<CheckType> H26_CHECKS = EnumSet.of(
             CheckType.FIGHT_HITBOX, CheckType.FIGHT_BACKTRACK, CheckType.FIGHT_MULTITARGET,
             CheckType.FIGHT_GHOSTHAND, CheckType.BLOCKBREAK_NUKER, CheckType.INVENTORY_CHESTAURA);
+    /**
+     * Checks deliberately removed from the Hypixel2026 profile (a deliberate weakening): the InvManager ("backpack
+     * sorter") and ChestStealer modules act through fast container clicks, so FastClick and ChestAura are disabled
+     * only for hypixel2026. Every other profile (hypixel2020, openhypixel, vanilla, custom) keeps them.
+     */
+    private static final EnumSet<CheckType> H26_REMOVED_CHECKS = EnumSet.of(
+            CheckType.INVENTORY_FASTCLICK, CheckType.INVENTORY_CHESTAURA);
 
     private final JavaPlugin plugin;
     private final File playersFile;
@@ -367,6 +374,8 @@ public final class AnticheatService {
         EnumSet<Mode> modes = modesFor(p);
         for (Mode m : modes) {
             if (m == Mode.NONE) continue;
+            // Hypixel2026 is deliberately weakened: the InvManager / ChestStealer container-click checks are off.
+            if (m == Mode.HYPIXEL2026 && H26_REMOVED_CHECKS.contains(t)) continue;
             if (FULL.contains(m)) return true;
             if (m == Mode.VANILLA || m == Mode.VANILLA_EDIT) {
                 if (VANILLA_CHECKS.contains(t)) return true;
