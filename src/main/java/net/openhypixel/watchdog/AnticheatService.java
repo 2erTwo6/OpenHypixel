@@ -381,11 +381,13 @@ public final class AnticheatService {
         if (p == null || t == null) return true;
         EnumSet<Mode> modes = modesFor(p);
         for (Mode m : modes) {
-            if (m == Mode.NONE) continue;
+            // 'none' is NOT a bypass: turning the anticheat off must not stop our own checks, or a player who
+            // switches to none is simply never flagged (the bot score would read 0 and never call them out).
+            // Same for nopp: the external anticheat is unreliable and covers few checks, so our own checks keep
+            // running and the suspicion score is built from them alone (nopp is not added to the score).
+            if (m == Mode.NONE || m == Mode.NOPP) return true;
             // Hypixel2026 is deliberately weakened: the InvManager / ChestStealer container-click checks are off.
             if (m == Mode.HYPIXEL2026 && H26_REMOVED_CHECKS.contains(t)) continue;
-            // nopp is an external anticheat: the plugin's own checks are skipped (nopp handles the player).
-            if (m == Mode.NOPP) continue;
             if (FULL.contains(m)) return true;
             if (m == Mode.VANILLA || m == Mode.VANILLA_EDIT) {
                 if (VANILLA_CHECKS.contains(t)) return true;

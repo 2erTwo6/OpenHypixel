@@ -1,5 +1,5 @@
 name: OpenHypixel
-version: '1.0.0.1.8'
+version: '1.0.0.1.9'
 main: net.openhypixel.OpenHypixelPlugin
 author: OpenHypixel
 description: Open-source Bed Wars, SkyWars, Watchdog and human-like bot recreation for Paper 1.8.8

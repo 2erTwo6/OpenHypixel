@@ -135,8 +135,8 @@ public abstract class GameBrain extends BaseBrain {
                     && s.lastPos.distance(ctx.pos()) < 40) {
                 // "I think someone is hacking" — English, rate-limited, sometimes a report follows.
                 // Note: callout(text, chance) multiplies the chance by the bot's chattiness, so a 0 chance would
-                // make the line impossible; the outer 0.55 already decides whether to speak, so say it directly.
-                if (now - lastAcCallout > 400 && ctx.rng.nextDouble() < 0.55) {
+                // make the line impossible; the outer roll already decides whether to speak, so say it directly.
+                if (now - lastAcCallout > 200 && ctx.rng.nextDouble() < 0.75) {
                     lastAcCallout = now;
                     ctx.chat.say(acLine(v), 0);
                 }
@@ -150,9 +150,18 @@ public abstract class GameBrain extends BaseBrain {
         }
     }
 
+    /** One random English line from a bigger pool, so repeated callouts vary; heavier when the score is very high. */
     private String acLine(double v) {
-        String[] l = {"i think someone is hacking", "that guy is hacking", "he's hacking", "someone is cheating",
-                "bro is cheating", "watchdog where", "nice hacks", "that's so sus", "hacker lol", "wdr him"};
+        String[] l = {
+                "i think someone is hacking", "that guy is hacking", "he's hacking", "someone is cheating",
+                "bro is cheating", "watchdog where", "nice hacks", "that's so sus", "hacker lol", "wdr him",
+                "bro is definitely hacking", "this guy is hacking for sure", "is that guy flying?? hacker",
+                "how is he doing that, that's hacking", "cmon watchdog, he's cheating", "that's not legit at all",
+                "he's moving like a hacker", "something is off with him, hacking", "that guy is sus af",
+                "report him, he's hacking", "he's 100% cheating", "i smell a hacker", "no way that's legit",
+                "someone here is hacking", "bro really thinks we won't notice", "that's a bannable one",
+                "ok who's using hacks here", "he's definitely using something", "that's just not normal movement",
+        };
         String s = l[ctx.rng.nextInt(l.length)];
         return v >= 60 ? s + " fr" : s;
     }
