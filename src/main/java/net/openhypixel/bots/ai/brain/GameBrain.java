@@ -134,9 +134,11 @@ public abstract class GameBrain extends BaseBrain {
             if (v >= CheatIntel.SUSPICIOUS && s.confidence(now) > 0.4 && s.lastPos != null
                     && s.lastPos.distance(ctx.pos()) < 40) {
                 // "I think someone is hacking" — English, rate-limited, sometimes a report follows.
+                // Note: callout(text, chance) multiplies the chance by the bot's chattiness, so a 0 chance would
+                // make the line impossible; the outer 0.55 already decides whether to speak, so say it directly.
                 if (now - lastAcCallout > 400 && ctx.rng.nextDouble() < 0.55) {
                     lastAcCallout = now;
-                    ctx.chat.callout(acLine(v), 0);
+                    ctx.chat.say(acLine(v), 0);
                 }
                 if (ctx.rng.nextDouble() < 0.15) ctx.chat.report(s.player.getName());
             }
