@@ -221,7 +221,22 @@ public final class Combat {
 
     private boolean valid(Player t) {
         return t != null && t.isOnline() && !t.isDead() && t.getWorld() == ctx.player.getWorld()
-                && t.getGameMode() != GameMode.SPECTATOR && ctx.perception.filter().relevant(t);
+                && t.getGameMode() != GameMode.SPECTATOR && !spectating(t) && ctx.perception.filter().relevant(t);
+    }
+
+    /**
+     * A player eliminated from a running game spectates in ADVENTURE (and flies), so {@link GameMode#SPECTATOR}
+     * does not catch them: without this a bot would aim at a defeated player it can never hurt. Ask the game.
+     */
+    private boolean spectating(Player t) {
+        try {
+            net.openhypixel.api.game.GameManager gm = net.openhypixel.api.OpenHypixel.find(net.openhypixel.api.game.GameManager.class);
+            if (gm instanceof net.openhypixel.core.game.GameManagerImpl) {
+                net.openhypixel.api.game.Game g = ((net.openhypixel.core.game.GameManagerImpl) gm).gameByWorld(t.getWorld());
+                return g != null && g.isSpectator(t);
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     // ------------------------------------------------------------------------------------------------ emergency

@@ -26,9 +26,11 @@ public final class LobbyBots {
 
     public LobbyBots(Core core) { this.core = core; }
 
-    /** Lobby bots are disabled when bots.enabled=false or bots.only-during-game=true. */
+    /** Lobby bots are disabled when bots.enabled=false, bots.only-during-game=true, or the lobby tab is faked
+     * (fake entries make the lobby look full at zero cost; real bots only load inside games). */
     private boolean lobbyBotsAllowed() {
-        return core.config.botsEnabled && !core.config.botsOnlyDuringGame && core.config.lobbyBots > 0;
+        return core.config.botsEnabled && !core.config.botsOnlyDuringGame && core.config.lobbyBots > 0
+                && core.config.lobbyFakeTab <= 0;
     }
 
     public void start() {

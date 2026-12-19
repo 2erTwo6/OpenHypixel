@@ -68,6 +68,8 @@ public final class BotManager implements BotService, Listener {
     private BukkitTask task;
     private boolean enabled = true;
     private int maxPlayers = 0;
+    /** Live bot difficulty multiplier (0.5 easy - 1.5 hard), mirrored to the profile factory. */
+    private volatile double difficulty = 1.0D;
 
     BotManager(JavaPlugin plugin, SkinRepository skins) {
         this.plugin = plugin;
@@ -75,10 +77,19 @@ public final class BotManager implements BotService, Listener {
         this.profiles = new ProfileFactory(rnd, skins, names);
     }
 
-    void configure(boolean enabled, String nameFormat, int maxPlayers) {
+    void configure(boolean enabled, String nameFormat, int maxPlayers, double difficulty) {
         this.enabled = enabled;
         this.maxPlayers = Math.max(0, maxPlayers);
         if (nameFormat != null) profiles.setNameFormat(nameFormat);
+        setDifficulty(difficulty);
+    }
+
+    /** bots.difficulty (0.5 easy - 1.5 hard); applies to newly spawned bots. */
+    public double difficulty() { return difficulty; }
+
+    public void setDifficulty(double d) {
+        this.difficulty = d <= 0 ? 1.0D : d;
+        profiles.setDifficulty(difficulty);
     }
 
     Logger log() { return plugin.getLogger(); }

@@ -26,7 +26,8 @@ import java.util.Random;
 final class BotCommand implements CommandExecutor, TabCompleter {
     private static final String P = ChatColor.GOLD + "[Bots] " + ChatColor.RESET;
     private static final List<String> SUBS = Arrays.asList("spawn", "remove", "list", "cheat", "look", "tp", "goto",
-            "say", "walk", "stop", "jump", "sneak", "aim", "attack", "aimpos", "left", "right", "slot", "click", "close", "open");
+            "say", "walk", "stop", "jump", "sneak", "aim", "attack", "aimpos", "left", "right", "slot", "click", "close", "open",
+            "difficulty");
 
     private final JavaPlugin plugin;
     private final BotManager bots;
@@ -116,6 +117,7 @@ final class BotCommand implements CommandExecutor, TabCompleter {
                     } catch (NumberFormatException e) { throw new IllegalArgumentException("Numbers expected"); }
                     break;
                 }
+                case "difficulty": difficulty(sender, args); break;
                 default: help(sender, label);
             }
         } catch (IllegalArgumentException e) {
@@ -138,6 +140,7 @@ final class BotCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(P + ChatColor.YELLOW + "/" + label + " walk <name> <fwd> <strafe> [sprint] | stop | jump | sneak <name>");
         s.sendMessage(P + ChatColor.YELLOW + "/" + label + " aim|attack <name> <player>");
         s.sendMessage(P + ChatColor.YELLOW + "/" + label + " aimpos <name> <x> <y> <z> | left <name> [hold|cps|click|off] | right <name> [click|hold|off] | slot <name> <0-8>");
+        s.sendMessage(P + ChatColor.YELLOW + "/" + label + " difficulty [0.5-1.5]" + ChatColor.GRAY + " - set bot skill (op; 1.0 default, 1.5 sweaty)");
     }
 
     private static String cheatNames() {
@@ -239,6 +242,23 @@ final class BotCommand implements CommandExecutor, TabCompleter {
         List<FakeBot> list = targets(args[1]);
         for (FakeBot b : list) b.setCheat(c);
         s.sendMessage(P + ChatColor.GREEN + "Cheat profile " + ChatColor.RED + c + ChatColor.GREEN + " set on " + list.size() + " bot(s).");
+    }
+
+    /** /bot difficulty [v]: view or set the global bot skill multiplier (op only). */
+    private void difficulty(CommandSender s, String[] args) {
+        if (!s.isOp()) throw new IllegalArgumentException("Ops only");
+        if (args.length < 2) {
+            s.sendMessage(P + ChatColor.YELLOW + "Bot difficulty: " + ChatColor.WHITE + String.format("%.2f", bots.difficulty())
+                    + ChatColor.GRAY + " (0.5 easy, 1.0 default, 1.5 sweaty; new bots only)");
+            return;
+        }
+        final double v;
+        try { v = Double.parseDouble(args[1]); }
+        catch (NumberFormatException e) { throw new IllegalArgumentException("Usage: /bot difficulty <0.5-1.5>"); }
+        if (v < 0.2D || v > 2.0D) throw new IllegalArgumentException("Difficulty 0.2-2.0");
+        bots.setDifficulty(v);
+        s.sendMessage(P + ChatColor.GREEN + "Bot difficulty set to " + ChatColor.WHITE + String.format("%.2f", v)
+                + ChatColor.GRAY + " (applies to newly spawned bots).");
     }
 
     private void look(CommandSender s, String[] args) {

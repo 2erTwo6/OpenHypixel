@@ -32,6 +32,12 @@ public final class ProfileData {
 
     public volatile boolean playersHidden = false;
 
+    /**
+     * Real-player matching override; null = use the server default (core.match-real-players).
+     * When off, the player only plays with bots and their stats do not count on the leaderboard.
+     */
+    public volatile Boolean matchRealPlayers = null;
+
     public ProfileData(UUID uuid, String name) { this.uuid = uuid; this.name = name; }
 
     /** Fill stats with plausible values for a given network level (used for new players and bots). */
@@ -85,6 +91,7 @@ public final class ProfileData {
         s.set("guild", guild);
         s.set("lobby-number", lobbyNumber);
         s.set("players-hidden", playersHidden);
+        s.set("match-real-players", matchRealPlayers);
         s.set("bedwars.star", bwStar);
         s.set("bedwars.exp", bwExp);
         s.set("bedwars.coins", bwCoins);
@@ -113,6 +120,7 @@ public final class ProfileData {
         guild = s.getString("guild", null);
         lobbyNumber = s.getInt("lobby-number", lobbyNumber);
         playersHidden = s.getBoolean("players-hidden", false);
+        matchRealPlayers = s.isBoolean("match-real-players") ? s.getBoolean("match-real-players") : null;
         bwStar = s.getInt("bedwars.star", bwStar);
         bwExp = s.getInt("bedwars.exp", bwExp);
         bwCoins = s.getInt("bedwars.coins", bwCoins);

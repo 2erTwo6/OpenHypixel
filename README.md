@@ -1,4 +1,4 @@
-# OpenHypixel 1.0
+# OpenHypixel 1.0.0.1.1
 
 **English** | [简体中文](README_zh.md)
 
@@ -26,10 +26,10 @@ Solo and Teams, Normal and Insane. Cages, kits, loot tables, refills, Doom/end p
 
 - Bots are real 1.8.8 virtual players with AI: they queue for games, fight, loot, bridge, chat and can use cheat profiles (Kill Aura, Reach, Auto Clicker, Fly, Speed, Scaffold, Velocity, NoFall, Fast Place).
 - Bots trickle into waiting games with human-like timing (a per-game target fill time, exponential gaps) and only load when a game exists — they are not spawned in bulk.
-- Bot count, queue-fill speed, cheater percentage and name format are configurable (`bots.name-format`, default `BOT_%s`).
+- Bot count, queue-fill speed, cheater percentage and name format are configurable (`bots.name-format`, default `BOT_%s`). The global bot skill is adjustable live by ops (`/bot difficulty <0.5-1.5>`, or `bots.difficulty` in config.yml).
 - Real players are marked with a red `*` prefix in the tab list, chat and nametags; bots never get it.
-- The tab list is per-world: a player in a game sees only that game's participants (never every online player across all worlds); a lobby shows only its own lobby's players.
-- Real-player matching is on by default: humans are queued into the same games as other humans. Turn it off (`/openhypixel match <on|off>` or the Game Menu toggle) and a human only ever shares a game with bots.
+- The tab list is per-world: a player in a game sees only that game's participants (never every online player across all worlds); a lobby shows only its own lobby's players. Lobbies are padded with fake tab entries (`core.lobby-fake-tab`, default 70, live `/openhypixel faketab <n>`) so the server looks busy at zero cost — real bots only load inside games.
+- Real-player matching is on by default: humans are queued into the same games as other humans. Every player can override it for themselves from the **Personal Settings book** in the Game Menu (Off / server default / On); `/openhypixel match <on|off>` sets the server default. Players with real-player matching off only ever share games with bots and their stats do not count on the leaderboard.
 - In a Bed Wars game, right-clicking your team chest (or your ender chest) while holding an item stores it in the chest instead of opening it, with a confirmation message.
 - Network player counts on NPCs, menus and scoreboards support three modes: `dynamic` (real online count), `fixed` (a constant number) and `fake` (a Hypixel-sized count with slight drift).
 
@@ -44,14 +44,18 @@ Every player has their **own** anticheat setting (separate lobby and game scopes
 | `none` | No checks at all (plain server behaviour). Players may fly. |
 | `hypixel2020` | 2020 Watchdog profile: every check, the legacy 2020 blind spots, no anti-knockback. |
 | `openhypixel` | Strict 1.8.9-style profile: every check plus anti-knockback (`VelocityCheck`). |
-| `hypixel2026` | Hypixel2026 profile: detects the cheats of a 2026 hack client — HitBox, BackTrack, multi-target KillAura, GhostHand, Nuker and ChestAura — **rebuilt from the cheat client's own behaviour**. |
+| `hypixel2026` | Hypixel2026 profile: **every check is on** (the full strict set, like `openhypixel`) plus the rebuilt 2026 hack-client checks — HitBox, BackTrack, multi-target KillAura, GhostHand, Nuker and ChestAura. Flight is blocked and the legacy 2020 blind spots are off. |
 | `vanilla` | Vanilla checks only (flight, creative flight, no-fall); players may fly. |
 | `vanilla-edit` | Like `vanilla`, but flight is blocked. |
 | `custom` | Only the checks enabled in `anticheat.custom.checks`, with optional legacy gaps. |
 
-The anticheat is built in the spirit of Hypixel's own Watchdog, and the `hypixel2026` profile is an exact rebuild of a 2026 hack client: the client's HitBox (expanded hitbox), BackTrack/FakeLag/LagRange (position rewinding), multi-target KillAura, GhostHand/FreeCam (out-of-reach interaction), Nuker (multi-block mining) and ChestAura (rapid container opening) were reverse-engineered and turned into server-side checks (`FIGHT_HITBOX`, `FIGHT_BACKTRACK`, `FIGHT_MULTITARGET`, `FIGHT_GHOSTHAND`, `BLOCKBREAK_NUKER`, `INVENTORY_CHESTAURA`).
+The anticheat is built in the spirit of Hypixel's own Watchdog, and the `hypixel2026` profile is an exact rebuild of a 2026 hack client: the client's HitBox (expanded hitbox), BackTrack/FakeLag/LagRange (position rewinding), multi-target KillAura, GhostHand/FreeCam (out-of-reach interaction), Nuker (multi-block mining) and ChestAura (rapid container opening) were reverse-engineered and turned into server-side checks (`FIGHT_HITBOX`, `FIGHT_BACKTRACK`, `FIGHT_MULTITARGET`, `FIGHT_GHOSTHAND`, `BLOCKBREAK_NUKER`, `INVENTORY_CHESTAURA`). Because `hypixel2026` runs **every** check, a cheater using flight, kill aura or any other hack is caught by the same checks as on the strict profiles — the profile is not limited to its six new checks.
 
-Also configurable: server default profiles for lobby and game, `anticheat.require-permission` (whether players need `openhypixel.anticheat` to change their own mode) and `ban-mode: real|none` (enforce bans/kicks or let cheaters keep playing).
+Also configurable: server default profiles for lobby and game, `anticheat.require-permission` (whether players need `openhypixel.anticheat` to change their own mode) and `ban-mode: real|none` (enforce bans/kicks or let cheaters keep playing). The lobby and game defaults start out **the same** (`anticheat.lobby` = `anticheat.game`); each player (and the admin defaults) can still be changed per scope afterwards.
+
+To make the network feel alive, `watchdog.random-ban-bots` (off by default) has the Watchdog catch one bot every few minutes: a real "[WD] ... was banned" alert, the "A player has been removed from your game." message in its game and the Hypixel ban screen all fire. It never bans a real player.
+
+The **anticheat test server** (`/actest`) is a separate, empty world (neither a lobby nor a game) on a stone platform. Teleport there and try to cheat: your own anticheat profile catches it there exactly like in a real match, without touching the normal lobbies or games. `/actest leave` returns to the main lobby.
 
 ### Store GUI
 
@@ -169,13 +173,21 @@ Requires OP or `openhypixel.admin`.
 | `/openhypixel rotation <on\|off>` | Map rotation |
 | `/openhypixel banmode <real\|none>` | Watchdog ban/kick enforcement |
 | `/openhypixel match <on\|off>` | Match real players together (off = humans only play with bots) |
+| `/openhypixel faketab <n>` | Fake players padded into each lobby tab (0 = real lobby bots) |
 | `/openhypixel reload` | Reload the configuration |
 | `/bot spawn [name] [cheat]` / `/bot list` / `/bot look <name>` / `/bot remove <name\|all>` | Bot tools |
+| `/bot difficulty [0.5-1.5]` | Set the global bot skill (op; 1.0 default, 1.5 sweaty) |
 | `/wd alerts` / `/wd vl <player>` / `/wd ban <player>` / `/wd announce` | Watchdog staff tools |
 | `/wd top` | All-time Watchdog violation leaderboard |
+| `/lb <bw\|sw> [stat]` | Player stats leaderboard (wins by default; also kills, finalkills, beds, coins, star / level) |
+| `/actest [leave\|rebuild]` | Anticheat test server (separate world, try to cheat and see Watchdog catch it) |
 | `/ping` | Show your latency |
 | `/setping <ms\|reset>` | Set a simulated server latency for testing |
 | `/store` | Open the server store GUI (alias `/shopgui`) |
+
+### Leaderboards
+
+Players' stats are persisted per real player in `plugins/OpenHypixel/profiles.yml` (wins, kills, final kills, beds broken, coins, star/level for Bed Wars and SkyWars). `/lb <bw|sw> [stat]` lists the top 10 players of a game by wins or another stat; the Game Menu → Personal Settings book shows the same list. The **lobby leaderboard** (`core.leaderboard-display`, on by default) renders the top of the board next to the lobby spawn as invisible armour stands with holographic names, refreshed every minute. Players who turned real-player matching off (they only play with bots) are excluded, so the board only counts games played against other humans.
 
 ### Anticheat commands
 

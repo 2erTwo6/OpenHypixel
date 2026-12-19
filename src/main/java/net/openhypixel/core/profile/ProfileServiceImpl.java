@@ -18,6 +18,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -185,6 +186,86 @@ public final class ProfileServiceImpl implements ProfileService, Listener {
             yml.save(file);
         } catch (IOException ex) {
             plugin.getLogger().log(Level.WARNING, "Could not save profiles.yml", ex);
+        }
+    }
+
+    // ---- real-player matching (per-player override; null = server default) ----
+
+    /** Whether this player is matched into games with other real players (personal override, else the default). */
+    public boolean matchReal(Player p) {
+        ProfileData d = data(p);
+        return d.matchRealPlayers != null ? d.matchRealPlayers : config.matchRealPlayers;
+    }
+
+    /** Set this player's personal real-player matching override (null = server default) and persist it. */
+    public void setMatchReal(Player p, Boolean on) {
+        ProfileData d = data(p);
+        d.matchRealPlayers = on;
+        store(d);
+        saveFile();
+    }
+
+    // ---- leaderboard ----
+
+    /**
+     * Top n players over every known profile (profiles.yml plus online humans) by a stat of a game.
+     * Game: "bw" or "sw". Stat (bw): wins (default), kills, finalkills, beds, coins, star.
+     * Stat (sw): wins (default), kills, coins, level. Returns [name, value] rows, highest first.
+     * Players with real-player matching off (they only play with bots) are excluded.
+     */
+    public List<String[]> leaderboard(String game, String stat, int n) {
+        java.util.Map<UUID, ProfileData> all = new java.util.HashMap<UUID, ProfileData>();
+        for (String key : yml.getKeys(false)) {
+            ConfigurationSection s = yml.getConfigurationSection(key);
+            if (s == null) continue;
+            UUID id;
+            try { id = UUID.fromString(key); } catch (Throwable t) { continue; }
+            ProfileData d = new ProfileData(id, s.getString("name", key));
+            d.load(s);
+            if (!(d.matchRealPlayers != null ? d.matchRealPlayers : config.matchRealPlayers)) continue;
+            all.put(id, d);
+        }
+        for (ProfileData d : profiles.values()) {
+            Boolean bot = botFlag.get(d.uuid);
+            if (bot == null || !bot) {
+                if (!(d.matchRealPlayers != null ? d.matchRealPlayers : config.matchRealPlayers)) continue;
+                all.put(d.uuid, d); // online humans override disk with the latest values
+            }
+        }
+        final boolean bw = !"sw".equalsIgnoreCase(game);
+        final String st = stat == null ? "wins" : stat.toLowerCase(java.util.Locale.ROOT);
+        List<ProfileData> list = new java.util.ArrayList<ProfileData>(all.values());
+        list.sort(new java.util.Comparator<ProfileData>() {
+            @Override public int compare(ProfileData a, ProfileData b) {
+                return Double.compare(value(b, bw, st), value(a, bw, st));
+            }
+        });
+        List<String[]> out = new java.util.ArrayList<String[]>();
+        for (int i = 0; i < Math.min(n, list.size()); i++) {
+            ProfileData d = list.get(i);
+            long v = Math.round(value(d, bw, st));
+            out.add(new String[]{ d.name == null ? d.uuid.toString() : d.name, String.valueOf(v) });
+        }
+        return out;
+    }
+
+    private static double value(ProfileData d, boolean bw, String stat) {
+        if (bw) {
+            switch (stat) {
+                case "kills": return d.bwKills;
+                case "finalkills": case "final-kills": return d.bwFinalKills;
+                case "beds": case "beds-broken": return d.bwBedsBroken;
+                case "coins": return d.bwCoins;
+                case "star": case "stars": case "score": return d.bwStar;
+                default: return d.bwWins;
+            }
+        } else {
+            switch (stat) {
+                case "kills": return d.swKills;
+                case "coins": return d.swCoins;
+                case "level": case "score": return d.swLevel;
+                default: return d.swWins;
+            }
         }
     }
 }

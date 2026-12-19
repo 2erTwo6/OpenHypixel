@@ -24,6 +24,7 @@ public final class WatchdogModule implements Module {
     private WatchdogServiceImpl service;
     private PacketRouter router;
     private AnticheatListener acListener;
+    private net.openhypixel.watchdog.punish.BanSimulator banSimulator;
 
     @Override public String name() { return "watchdog"; }
 
@@ -56,6 +57,18 @@ public final class WatchdogModule implements Module {
         service.registerListener(acListener);
         acListener.start();
 
+        // Random ban bot: the Watchdog occasionally catches one bot so bans feel alive (off by default).
+        try {
+            org.bukkit.configuration.ConfigurationSection rbb = plugin.getConfig().getConfigurationSection("watchdog.random-ban-bots");
+            banSimulator = new net.openhypixel.watchdog.punish.BanSimulator(service, plugin);
+            banSimulator.configure(rbb == null ? false : rbb.getBoolean("enabled", false),
+                    rbb == null ? 3 : rbb.getInt("min-minutes", 3),
+                    rbb == null ? 10 : rbb.getInt("max-minutes", 10));
+            banSimulator.start();
+        } catch (Throwable t) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "[watchdog] random ban bot disabled", t);
+        }
+
         MovingChecks.registerAll(service, plugin);
         plugin.getLogger().info("[anticheat] lobby=" + service.anticheat().modeList(false)
                 + " game=" + service.anticheat().modeList(true) + " ban-mode=" + (service.anticheat().banReal() ? "real" : "none"));
@@ -63,6 +76,7 @@ public final class WatchdogModule implements Module {
 
     @Override
     public void disable() {
+        try { if (banSimulator != null) banSimulator.stop(); } catch (Throwable ignored) {}
         try { if (acListener != null) acListener.stop(); } catch (Throwable ignored) {}
         try { MovingChecks.shutdown(); } catch (Throwable ignored) {}
         if (router != null) PacketHub.unregister(router);

@@ -30,12 +30,19 @@ public final class ProfileFactory {
     private final SkinRepository skins;
     private final Set<String> reservedNames;
     private String nameFormat = "BOT_%s";
+    /** Global skill multiplier (0.5 easy - 1.5 hard); ops change it live with /bot difficulty. */
+    private volatile double difficulty = 1.0D;
 
     public ProfileFactory(Random rnd, SkinRepository skins, Set<String> reservedNames) {
         this.rnd = rnd;
         this.names = new NameGenerator(rnd);
         this.skins = skins;
         this.reservedNames = reservedNames;
+    }
+
+    /** bots.difficulty: multiplier applied to every rolled skill (0.5 = easy, 1.0 = default, 1.5 = hard). */
+    public void setDifficulty(double d) {
+        this.difficulty = d <= 0 ? 1.0D : d;
     }
 
     /** bots.name-format: e.g. "BOT_%s"; set to "" to use the realistic 2020 name generator only. */
@@ -138,6 +145,8 @@ public final class ProfileFactory {
         else if (beginner) overall = 0.18D + rnd.nextGaussian() * 0.07D;
         else overall = 0.50D + rnd.nextGaussian() * 0.13D;
         overall = clamp(overall, 0.03D, 0.98D);
+        // The op-set difficulty re-scales every rolled bot: below 1 the server is friendlier, above 1 sweatier.
+        overall = clamp(overall * difficulty, 0.03D, 0.98D);
 
         double aim = clamp(overall + rnd.nextGaussian() * 0.10D, 0.02D, 0.99D);
         int reaction = (int) Math.round(clamp(330.0D - 150.0D * overall + rnd.nextGaussian() * 28.0D, 150.0D, 450.0D));

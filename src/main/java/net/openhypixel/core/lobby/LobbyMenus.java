@@ -71,23 +71,11 @@ public final class LobbyMenus {
         m.set(33, deco(new ItemBuilder(Material.DIRT), "The Pit", "Survival PvP", "Jump in the Pit and fight! Earn gold, upgrades and prestige.", 2700, 14));
         m.set(34, deco(new ItemBuilder(Material.DARK_OAK_DOOR_ITEM), "Housing", "Creative", "Build your own house, invite your friends and visit others!", 1900, 15));
 
-        m.set(40, new ItemBuilder(Material.WATCH)
-                .name(core.config.matchRealPlayers ? ChatColor.GREEN + "Real Player Matching: " + ChatColor.WHITE + "ON"
-                        : ChatColor.GREEN + "Real Player Matching: " + ChatColor.RED + "OFF")
-                .lore(ChatColor.GRAY + "Whether real players are matched into the",
-                        ChatColor.GRAY + "same games as other real players.",
-                        ChatColor.GRAY + "OFF = you only ever play with bots.",
-                        "", ChatColor.YELLOW + "Click to toggle!").build(), new Menu.Click() {
-            @Override public void click(Player pl, ClickType type) {
-                core.config.matchRealPlayers = !core.config.matchRealPlayers;
-                core.plugin.getConfig().set("core.match-real-players", core.config.matchRealPlayers);
-                core.plugin.saveConfig();
-                pl.sendMessage(core.config.matchRealPlayers
-                        ? ChatColor.GREEN + "Real-player matching enabled (you match other real players)."
-                        : ChatColor.RED + "Real-player matching disabled (you will only play with bots).");
-                pl.playSound(pl.getLocation(), Sound.CLICK, 1f, 1f);
-                openGameMenu(pl);
-            }
+        m.set(40, new ItemBuilder(Material.BOOK)
+                .name(ChatColor.GREEN + "Personal Settings")
+                .lore(ChatColor.GRAY + "Real-player matching, leaderboard", ChatColor.GRAY + "and other personal options.",
+                        "", ChatColor.YELLOW + "Click to open!").build(), new Menu.Click() {
+            @Override public void click(Player pl, ClickType type) { openSettings(pl); }
         });
 
         m.set(49, new ItemBuilder(Material.BOOKSHELF).name(ChatColor.GREEN + "Main Lobby")
@@ -205,6 +193,74 @@ public final class LobbyMenus {
         long seed = (System.currentTimeMillis() / 60000L) * 31 + number * 7 + (family == null ? 0 : family.ordinal() + 1);
         java.util.Random r = new java.util.Random(seed);
         return 35 + r.nextInt(66);
+    }
+
+    // ---------------- Personal Settings (the book in the Game Menu) ----------------
+
+    /** Personal options in one place: real-player matching (per player), leaderboards. */
+    public void openSettings(Player p) {
+        Menu m = new Menu("Personal Settings", 4);
+        m.set(13, new ItemBuilder(Material.SKULL_ITEM, 1, 3).skullOwner(p.getName())
+                .name(ChatColor.GREEN + "Personal Settings")
+                .lore(ChatColor.GRAY + "Options that only affect you.", "",
+                        ChatColor.GRAY + "Click an option below to change it.").build());
+        m.set(10, new ItemBuilder(Material.WATCH)
+                .name(ChatColor.GREEN + "Real Player Matching")
+                .lore(matchLore(p)).lore("", ChatColor.YELLOW + "Click to cycle!").build(), new Menu.Click() {
+            @Override public void click(Player pl, ClickType type) {
+                Boolean cur = core.profiles.data(pl).matchRealPlayers;
+                // OFF -> server default -> ON -> OFF ...
+                Boolean next = cur == null ? Boolean.FALSE : (cur ? null : Boolean.TRUE);
+                core.profiles.setMatchReal(pl, next);
+                pl.sendMessage(next == null
+                        ? ChatColor.GRAY + "Real-player matching: " + ChatColor.GREEN + "server default"
+                        : (next ? ChatColor.GREEN + "Real-player matching: ON (you match other real players)"
+                                : ChatColor.RED + "Real-player matching: OFF (you only play with bots)"));
+                pl.playSound(pl.getLocation(), Sound.CLICK, 1f, 1f);
+                openSettings(pl);
+            }
+        });
+        m.set(12, new ItemBuilder(Material.BOOKSHELF)
+                .name(ChatColor.GREEN + "Leaderboards")
+                .lore(ChatColor.GRAY + "Top players of Bed Wars / SkyWars", ChatColor.GRAY + "by wins or another stat.", "",
+                        ChatColor.YELLOW + "Click to view!").build(), new Menu.Click() {
+            @Override public void click(Player pl, ClickType type) {
+                pl.closeInventory();
+                showTop(pl, "bw", "wins");
+            }
+        });
+        close(m, 31);
+        m.open(p);
+        click(p);
+    }
+
+    private String[] matchLore(Player p) {
+        Boolean cur = core.profiles.data(p).matchRealPlayers;
+        boolean server = core.config.matchRealPlayers;
+        String state = cur == null ? (server ? "ON (server default)" : "OFF (server default)")
+                : (cur ? "ON" : "OFF");
+        return new String[]{
+                ChatColor.GRAY + "Whether you are matched into",
+                ChatColor.GRAY + "games with other real players.",
+                ChatColor.GRAY + "OFF = you only ever play with bots.",
+                "",
+                ChatColor.GREEN + "Current: " + ChatColor.WHITE + state,
+                ChatColor.GRAY + "Server default: " + (server ? ChatColor.GREEN + "ON" : ChatColor.RED + "OFF")
+        };
+    }
+
+    private void showTop(Player p, String game, String stat) {
+        boolean bw = game.equalsIgnoreCase("bw");
+        java.util.List<String[]> top = core.profiles.leaderboard(game, stat, 10);
+        p.sendMessage(ChatColor.GOLD + (bw ? "Bed Wars" : "SkyWars") + " leaderboard - " + stat.toLowerCase());
+        if (top.isEmpty()) { p.sendMessage(ChatColor.GRAY + "  no players yet"); return; }
+        int i = 1;
+        for (String[] e : top) {
+            ChatColor col = i == 1 ? ChatColor.GOLD : i == 2 ? ChatColor.GRAY : i == 3 ? ChatColor.DARK_AQUA : ChatColor.WHITE;
+            p.sendMessage(col + "#" + i + " " + ChatColor.WHITE + e[0] + ChatColor.GRAY + " - " + col + e[1]);
+            i++;
+        }
+        p.sendMessage(ChatColor.DARK_GRAY + "Sorted by " + stat.toLowerCase() + ". Full list: /lb " + game + " " + stat);
     }
 
     // ---------------- My Profile ----------------

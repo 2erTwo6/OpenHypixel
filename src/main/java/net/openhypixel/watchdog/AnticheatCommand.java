@@ -202,7 +202,8 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
     private void status(CommandSender s) {
         s.sendMessage(ChatColor.GOLD + "Anticheat status:");
         s.sendMessage(P + "Default lobby: " + ChatColor.WHITE + ac.modeList(false)
-                + ChatColor.GRAY + " | Default game: " + ChatColor.WHITE + ac.modeList(true));
+                + ChatColor.GRAY + " | Default game: " + ChatColor.WHITE + ac.modeList(true)
+                + ChatColor.GRAY + " (the defaults start out the same)");
         s.sendMessage(P + "Setting permission: " + (ac.requirePermission()
                 ? ChatColor.YELLOW + "required (" + AnticheatService.SWITCH_PERMISSION + ")"
                 : ChatColor.GREEN + "open (any player can change their own mode)"));
@@ -212,7 +213,7 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
             s.sendMessage(P + "You (" + (ac.inGame(p) ? "game" : "lobby") + "): " + ChatColor.WHITE + ac.effectiveModeList(p)
                     + ChatColor.GRAY + (ac.hasOverride(p, ac.inGame(p)) ? " (personal)" : " (default)"));
         }
-        s.sendMessage(ChatColor.GRAY + "/anticheat <modes> | lobby <modes|reset> | game <modes|reset> | reset");
+        s.sendMessage(ChatColor.GRAY + "/anticheat <modes> | lobby <modes|reset> | game <modes|reset> | reset | status");
         if (ac.isAdmin(s)) {
             s.sendMessage(ChatColor.GRAY + "/anticheat default <lobby|game> <modes> | player <player> <lobby|game|auto> <modes|reset>");
             s.sendMessage(ChatColor.GRAY + "/anticheat ban <none|real> | reload");

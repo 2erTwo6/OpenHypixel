@@ -49,14 +49,14 @@ public final class AnticheatService {
     public static final String ADMIN_PERMISSION = "openhypixel.admin";
     public static final String SWITCH_PERMISSION = "openhypixel.anticheat";
 
-    /** Built-in strict/full profiles that provide every check. */
-    private static final EnumSet<Mode> FULL = EnumSet.of(Mode.HYPIXEL2020, Mode.OPENHYPIXEL);
+    /** Built-in strict/full profiles that provide every check (Hypixel2026 also includes the rebuilt 2026 checks). */
+    private static final EnumSet<Mode> FULL = EnumSet.of(Mode.HYPIXEL2020, Mode.OPENHYPIXEL, Mode.HYPIXEL2026);
     /** Vanilla profiles: only the basic movement checks (flying, creative fly, no fall). */
     private static final EnumSet<CheckType> VANILLA_CHECKS = EnumSet.of(
             CheckType.MOVING_SURVIVALFLY, CheckType.MOVING_CREATIVEFLY, CheckType.MOVING_NOFALL);
     /** Hypixel2026 checks: detect the cheats of a 2026 hack client (HitBox, BackTrack, multi-target KillAura,
-     * GhostHand, Nuker and ChestAura), rebuilt from the client's own behaviour. Runs for the hypixel2026 profile
-     * (and, through FULL, for the 2020/openhypixel profiles). */
+     * GhostHand, Nuker and ChestAura), rebuilt from the client's own behaviour. They run whenever a full profile
+     * is active: hypixel2026 itself (and, through FULL, hypixel2020 and openhypixel). */
     private static final EnumSet<CheckType> H26_CHECKS = EnumSet.of(
             CheckType.FIGHT_HITBOX, CheckType.FIGHT_BACKTRACK, CheckType.FIGHT_MULTITARGET,
             CheckType.FIGHT_GHOSTHAND, CheckType.BLOCKBREAK_NUKER, CheckType.INVENTORY_CHESTAURA);
@@ -77,7 +77,8 @@ public final class AnticheatService {
     public AnticheatService(JavaPlugin plugin) {
         this.plugin = plugin;
         this.playersFile = new File(plugin.getDataFolder(), "anticheat-players.yml");
-        this.defaultLobbyModes = EnumSet.of(Mode.HYPIXEL2020);
+        // Defaults are the same for the lobby and every game; they can still be changed per scope later.
+        this.defaultLobbyModes = EnumSet.of(Mode.OPENHYPIXEL);
         this.defaultGameModes = EnumSet.of(Mode.OPENHYPIXEL);
         this.requirePermission = false;
         this.banReal = true;
@@ -93,6 +94,7 @@ public final class AnticheatService {
             EnumSet<Mode> lm = parseModes(s.getStringList("lobby"), defaultLobbyModes);
             EnumSet<Mode> gm = parseModes(s.getStringList("game"), defaultGameModes);
             this.defaultLobbyModes = sanitize(lm);
+            // The lobby and the games start with the same default; an explicit `anticheat.game` overrides it.
             this.defaultGameModes = sanitize(gm);
             String bm = s.getString("ban-mode", banReal ? "real" : "none");
             this.banReal = !("none".equalsIgnoreCase(bm) || "off".equalsIgnoreCase(bm) || "false".equalsIgnoreCase(bm));
@@ -245,6 +247,7 @@ public final class AnticheatService {
         return sender.isOp() || sender.hasPermission(ADMIN_PERMISSION);
     }
 
+    /** Server default profiles for one scope. The lobby and game defaults start out identical. */
     public EnumSet<Mode> defaultModes(boolean gameScope) {
         return EnumSet.copyOf(gameScope ? defaultGameModes : defaultLobbyModes);
     }
@@ -258,7 +261,7 @@ public final class AnticheatService {
         return true;
     }
 
-    /** Personal independent setting for a player. */
+    /** Personal independent setting for one scope (lobby or game). */
     public boolean setPlayerModes(Player p, boolean gameScope, Collection<Mode> modes) {
         if (p == null) return false;
         EnumSet<Mode> set = EnumSet.noneOf(Mode.class);
@@ -333,8 +336,13 @@ public final class AnticheatService {
         GameManager gm = OpenHypixel.find(GameManager.class);
         if (gm == null) return false;
         try {
-            Game g = gm.gameOf(p);
-            return g != null;
+            // Thread-safe world lookup: the moving checks call allowsCheck()/inGame() from Netty threads, where
+            // gameOf() iterates a non-concurrent map and can fail (which would silently fall back to the lobby
+            // scope and make an in-game /anticheat switch appear to "not work"). The world map is concurrent.
+            if (gm instanceof net.openhypixel.core.game.GameManagerImpl) {
+                return ((net.openhypixel.core.game.GameManagerImpl) gm).gameByWorld(p.getWorld()) != null;
+            }
+            return gm.gameOf(p) != null;
         } catch (Throwable ignored) {
             return false;
         }
@@ -353,10 +361,6 @@ public final class AnticheatService {
         for (Mode m : modes) {
             if (m == Mode.NONE) continue;
             if (FULL.contains(m)) return true;
-            if (m == Mode.HYPIXEL2026) {
-                if (H26_CHECKS.contains(t)) return true;
-                continue;
-            }
             if (m == Mode.VANILLA || m == Mode.VANILLA_EDIT) {
                 if (VANILLA_CHECKS.contains(t)) return true;
             } else if (m == Mode.CUSTOM) {
@@ -382,7 +386,7 @@ public final class AnticheatService {
     private Boolean gapFor(Mode m, String gap) {
         switch (m) {
             case HYPIXEL2020: return Boolean.TRUE;
-            case OPENHYPIXEL: case VANILLA: case VANILLA_EDIT: return Boolean.FALSE;
+            case OPENHYPIXEL: case HYPIXEL2026: case VANILLA: case VANILLA_EDIT: return Boolean.FALSE;
             case CUSTOM:
                 if ("hover".equals(gap)) return customHoverGap;
                 if ("bhop".equals(gap)) return customBhopGap;
@@ -394,11 +398,12 @@ public final class AnticheatService {
         }
     }
 
-    /** Vanilla (Edit) and the full profiles forbid flight; plain Vanilla lets players fly. */
+    /** Vanilla (Edit), Hypixel2026 and the full profiles forbid flight; plain Vanilla lets players fly. */
     public boolean noFlight(Player p) {
         if (p == null) return false;
         EnumSet<Mode> modes = modesFor(p);
-        return modes.contains(Mode.VANILLA_EDIT) || modes.contains(Mode.HYPIXEL2020) || modes.contains(Mode.OPENHYPIXEL);
+        return modes.contains(Mode.VANILLA_EDIT) || modes.contains(Mode.HYPIXEL2020)
+                || modes.contains(Mode.OPENHYPIXEL) || modes.contains(Mode.HYPIXEL2026);
     }
 
     public boolean allowsFlight(Player p) {

@@ -30,6 +30,8 @@ public final class CoreConfig {
     public int lobbyNumber = 3;
     public int lobbyCount = 12;
     public int lobbyBots = 15;
+    /** Fake entries padded into each lobby tab list so the server looks busy (no real entities). 0 = off. */
+    public int lobbyFakeTab = 70;
     public boolean fakePlayerCounts = false;
     // players.count-mode: fixed | dynamic | fake
     public String countMode = "dynamic";
@@ -89,6 +91,7 @@ public final class CoreConfig {
         lobbyNumber = Math.max(1, c.getInt("lobby-number", lobbyNumber));
         lobbyCount = Math.max(1, Math.min(28, c.getInt("lobby-count", lobbyCount)));
         lobbyBots = Math.max(0, c.getInt("lobby-bots", lobbyBots));
+        lobbyFakeTab = Math.max(0, c.getInt("lobby-fake-tab", lobbyFakeTab));
         fakePlayerCounts = c.getBoolean("fake-player-counts", fakePlayerCounts);
         // players section: fixed | dynamic | fake
         ConfigurationSection pl = plugin.getConfig().getConfigurationSection("players");

@@ -33,7 +33,7 @@ public final class AdminCommand implements TabExecutor {
     private static final Pattern DATE = Pattern.compile("\\d{2}/\\d{2}/\\d{2}");
     private static final List<String> SUBS = Arrays.asList("games", "create", "start", "fill", "bots", "watch", "reload", "date",
             "rank", "level", "build", "setspawn", "npc", "cheaters", "fillspeed", "background",
-            "store", "anticheat", "banmode", "health", "countmode", "rotation", "givecoins", "join", "match");
+            "store", "anticheat", "banmode", "health", "countmode", "rotation", "givecoins", "join", "match", "faketab");
     private final Core core;
 
     public AdminCommand(Core core) { this.core = core; }
@@ -285,6 +285,33 @@ public final class AdminCommand implements TabExecutor {
                         + (on ? "match each other" : "only ever play with bots") + ")"));
                 return true;
             }
+            case "faketab": {
+                if (a.length < 2) {
+                    s.sendMessage(g("Lobby fake tab: " + core.config.lobbyFakeTab
+                            + (core.config.lobbyFakeTab > 0 ? " (padded; real bots load only in games)" : " (real lobby bots in lobbies)")));
+                    return true;
+                }
+                int n = Math.max(0, parseInt(a[1], -1));
+                core.config.lobbyFakeTab = n;
+                core.plugin.getConfig().set("core.lobby-fake-tab", n);
+                core.plugin.saveConfig();
+                if (core.tabList != null) {
+                    core.tabList.setLobbyFakeTab(n);
+                    for (Player p : Bukkit.getOnlinePlayers()) {
+                        if (!CoreUtil.isBot(p)) core.tabList.syncNow(p);
+                    }
+                }
+                if (n <= 0 && core.lobbyBots != null) {
+                    // fake padding is off: the real lobby bots return to the configured count in every lobby
+                    core.lobbyBots.setCount(core.lobby.lobbyWorld(null), core.config.lobbyBots);
+                    for (net.openhypixel.api.game.GameFamily f : net.openhypixel.api.game.GameFamily.values()) {
+                        core.lobbyBots.setCount(core.lobby.lobbyWorld(f), core.config.lobbyBots);
+                    }
+                }
+                s.sendMessage(g("Lobby fake tab set to " + n
+                        + (n > 0 ? " (lobby tab padded; real bots load only in games)" : " (real lobby bots active)")));
+                return true;
+            }
             default:
                 help(s);
                 return true;
@@ -328,6 +355,7 @@ public final class AdminCommand implements TabExecutor {
         s.sendMessage(ChatColor.YELLOW + "/openhypixel store | anticheat [args] | banmode <none|real> | health <on|off>");
         s.sendMessage(ChatColor.YELLOW + "/openhypixel countmode <fixed|dynamic|fake> [n] | rotation <on|off>");
         s.sendMessage(ChatColor.YELLOW + "/openhypixel match <on|off>" + ChatColor.GRAY + " - match real players together (off = humans only play with bots)");
+        s.sendMessage(ChatColor.YELLOW + "/openhypixel faketab <n>" + ChatColor.GRAY + " - fake players padded into each lobby tab (0 = real lobby bots)");
         s.sendMessage(ChatColor.YELLOW + "/openhypixel build | setspawn | npc <id> | reload");
     }
 

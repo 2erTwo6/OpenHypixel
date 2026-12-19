@@ -51,6 +51,7 @@ public final class CoreModule implements Module {
         core.games.setLobbyHooks(core.lobby);
         core.npcs = new NpcManager(core);
         core.lobbyBots = new LobbyBots(core);
+        core.leaderboardDisplay = new net.openhypixel.core.lobby.LeaderboardDisplay(core);
         core.profiles.setChangeListener(new ProfileServiceImpl.ChangeListener() {
             @Override public void profileChanged(Player p) { core.lobby.profileChanged(p); }
         });
@@ -74,8 +75,9 @@ public final class CoreModule implements Module {
         knockback.load(plugin.getConfig().getConfigurationSection("core.knockback"));
         register(plugin, knockback);
 
-        // per-world tab list isolation + red "*" marker for real players
-        tabList = new net.openhypixel.core.scoreboard.TabListService(plugin, config.realPlayerPrefix);
+        // per-world tab list isolation + red "*" marker for real players; lobby tab is padded with fake entries
+        tabList = new net.openhypixel.core.scoreboard.TabListService(plugin, config.realPlayerPrefix, config.lobbyFakeTab);
+        core.tabList = tabList;
         register(plugin, tabList);
         tabList.start();
 
@@ -98,6 +100,8 @@ public final class CoreModule implements Module {
         command(plugin, "lobby", new LobbyCommand(core));
         command(plugin, "ping", new net.openhypixel.core.command.PingCommand(core));
         command(plugin, "setping", new net.openhypixel.core.command.PingCommand(core));
+        command(plugin, "lb", new net.openhypixel.core.command.LeaderboardCommand(core));
+        command(plugin, "actest", new net.openhypixel.core.command.ATestCommand(core));
         AdminCommand admin = new AdminCommand(core);
         PluginCommand h = plugin.getCommand("openhypixel");
         if (h != null) { h.setExecutor(admin); h.setTabCompleter(admin); }
@@ -113,6 +117,10 @@ public final class CoreModule implements Module {
                 core.lobby.start();
                 core.npcs.start();
                 core.lobbyBots.start();
+                if (core.leaderboardDisplay != null) {
+                    core.leaderboardDisplay.configure(plugin.getConfig().getConfigurationSection("core.leaderboard-display"));
+                    core.leaderboardDisplay.start();
+                }
             }
         });
         Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
@@ -136,6 +144,7 @@ public final class CoreModule implements Module {
         if (core == null) return;
         try { core.games.shutdownAll(); } catch (Throwable ignored) {}
         try { core.npcs.stop(); } catch (Throwable ignored) {}
+        try { if (core.leaderboardDisplay != null) core.leaderboardDisplay.stop(); } catch (Throwable ignored) {}
         core.profiles.saveAll();
         if (injector != null) injector.uninjectAll();
         if (tabList != null) tabList.stop();

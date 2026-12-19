@@ -1,4 +1,4 @@
-# OpenHypixel 1.0
+# OpenHypixel 1.0.0.1.1
 
 [English](README.md) | **简体中文**
 
@@ -26,10 +26,10 @@ OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixe
 
 - Bot 是真正的 1.8.8 虚拟玩家，具备 AI：会排队进入对局、战斗、搜刮、搭桥、聊天，并可使用作弊配置（Kill Aura、Reach、Auto Clicker、Fly、Speed、Scaffold、Velocity、NoFall、Fast Place）。
 - Bot 以类似真人的节奏涓流进入等待中的对局（每个对局有目标填充时间，指数间隔），只在有对局时按需生成，不会一次性批量生成。
-- Bot 数量、排队填充速度、作弊比例和名称格式均可配置（`bots.name-format`，默认 `BOT_%s`）。
+- Bot 数量、排队填充速度、作弊比例和名称格式均可配置（`bots.name-format`，默认 `BOT_%s`）。全局 Bot 强度可由 OP 实时调整（`/bot difficulty <0.5-1.5>`，或 config.yml 的 `bots.difficulty`）。
 - 真实玩家在 Tab 列表、聊天和头顶名称前会带有红色 `*` 前缀；Bot 永远不会带此前缀。
-- Tab 列表按世界隔离：对局中的玩家只看到该对局内的参与者（不会看到所有在线玩家）；大厅只显示本大厅的玩家。
-- 真人匹配默认开启：真人玩家会被排入有真人玩家的对局。用 `/openhypixel match <on|off>` 或游戏菜单开关关闭后，真人玩家只会与 Bot 同场。
+- Tab 列表按世界隔离：对局中的玩家只看到该对局内的参与者（不会看到所有在线玩家）；大厅只显示本大厅的玩家。大厅 Tab 列表会用伪装条目填充（`core.lobby-fake-tab`，默认 70，实时命令 `/openhypixel faketab <n>`），让服务器看起来人很多但零成本——真正的 Bot 只在进入对局时才加载。
+- 真人匹配默认开启：真人玩家会被排入有真人玩家的对局。每个玩家都可以在**游戏菜单的「个人设置」书**里单独覆盖（关 / 跟随服务器默认 / 开）；`/openhypixel match <on|off>` 设置服务器默认。关闭真人匹配的玩家只会与 Bot 同场，且其战绩不计入排行榜。
 - Bed Wars 对局中，手持物品右键点击自己队伍的箱子（或末影箱）会把物品存入其中并提示，而不是打开箱子。
 - NPC、菜单和计分板上的网络玩家数量支持三种模式：`dynamic`（真实在线人数）、`fixed`（固定数值）、`fake`（接近 Hypixel 规模的模拟人数，带轻微浮动）。
 
@@ -44,14 +44,18 @@ Watchdog 模块是专为 1.8.8 编写的完整数据包级反作弊，包含移�
 | `none` | 完全不检查（纯服务器原版行为），允许飞行。 |
 | `hypixel2020` | 2020 年 Watchdog 配置：启用全部检查、保留 2020 年旧版盲区、无反击退检查。 |
 | `openhypixel` | 严格的 1.8.9 风格配置：启用全部检查并包含反击退（`VelocityCheck`）。 |
-| `hypixel2026` | Hypixel2026 配置：检测 2026 年作弊客户端的作弊方式 —— HitBox（扩大碰撞箱）、BackTrack（位置回退）、多目标 KillAura、GhostHand（超距交互）、Nuker（多方向挖掘）与 ChestAura（快速开箱）—— **按作弊客户端自身行为还原**。 |
+| `hypixel2026` | Hypixel2026 配置：**启用全部检查**（完整严格检查集，同 `openhypixel`），并叠加还原的 2026 年作弊客户端检查 —— HitBox、BackTrack、多目标 KillAura、GhostHand、Nuker 与 ChestAura。禁止飞行，无 2020 旧版盲区。 |
 | `vanilla` | 仅原版检查（飞行、创造飞行、NoFall）；允许玩家飞行。 |
 | `vanilla-edit` | 类似 `vanilla`，但禁止飞行。 |
 | `custom` | 仅启用 `anticheat.custom.checks` 中列出的检查，并可选开启旧版盲区。 |
 
-反作弊遵循 Hypixel 自家 Watchdog 的设计，`hypixel2026` 配置是对一个 2026 年作弊客户端的精确还原：客户端的 HitBox（扩大碰撞箱）、BackTrack/FakeLag/LagRange（位置回退）、多目标 KillAura、GhostHand/FreeCam（超距交互）、Nuker（多方向挖掘）与 ChestAura（快速开箱）行为被逆向分析后转写为服务端检查（`FIGHT_HITBOX`、`FIGHT_BACKTRACK`、`FIGHT_MULTITARGET`、`FIGHT_GHOSTHAND`、`BLOCKBREAK_NUKER`、`INVENTORY_CHESTAURA`）。
+反作弊遵循 Hypixel 自家 Watchdog 的设计，`hypixel2026` 配置是对一个 2026 年作弊客户端的精确还原：客户端的 HitBox（扩大碰撞箱）、BackTrack/FakeLag/LagRange（位置回退）、多目标 KillAura、GhostHand/FreeCam（超距交互）、Nuker（多方向挖掘）与 ChestAura（快速开箱）行为被逆向分析后转写为服务端检查（`FIGHT_HITBOX`、`FIGHT_BACKTRACK`、`FIGHT_MULTITARGET`、`FIGHT_GHOSTHAND`、`BLOCKBREAK_NUKER`、`INVENTORY_CHESTAURA`）。由于 `hypixel2026` 运行**所有**检查，使用飞行、杀戮光环或任何其他作弊方式的作弊者都会被与严格配置相同的检查抓住——该配置并不局限于这六个新检查。
 
-其他可配置项：大厅与对局的默认配置、`anticheat.require-permission`（玩家更改自己的模式是否需要 `openhypixel.anticheat` 权限）、`ban-mode: real|none`（是否执行封禁/踢出，或允许作弊者继续游玩）。
+其他可配置项：大厅与对局的默认配置、`anticheat.require-permission`（玩家更改自己的模式是否需要 `openhypixel.anticheat` 权限）、`ban-mode: real|none`（是否执行封禁/踢出，或允许作弊者继续游玩）。大厅与对局的默认**相同**（`anticheat.lobby` = `anticheat.game`）；之后每个玩家（以及管理员默认值）仍可按作用域分别修改。
+
+为了让网络更有真实感，`watchdog.random-ban-bots`（默认关闭）会让 Watchdog 每隔几分钟「抓住」一个 Bot 并封禁：会触发真实的「[WD] ... 已被封禁」公告、其所在对局的「一名玩家已被移出对局」提示和 Hypixel 封禁界面。它永远不会封禁真人玩家。
+
+**反作弊测试服务器**（`/actest`）是一个独立空世界（既不是大厅也不是对局），建在石制平台上。传送过去试着作弊：你自己的反作弊配置会在那里像真实对局一样抓住你，而不影响正常大厅/对局。`/actest leave` 返回主大厅。
 
 ### 商店 GUI
 
@@ -168,10 +172,18 @@ OpenHypixel 可以完全独立运行。如果你自行安装 **ViaVersion**，Op
 | `/openhypixel rotation <on\|off>` | 地图轮换开关 |
 | `/openhypixel banmode <real\|none>` | Watchdog 封禁/踢出执行方式 |
 | `/openhypixel match <on\|off>` | 真人匹配开关（关 = 真人只与 Bot 同场） |
+| `/openhypixel faketab <n>` | 每个大厅 Tab 列表填充的伪装人数（0 = 使用真实大厅 Bot） |
 | `/openhypixel reload` | 重新加载配置 |
 | `/bot spawn [name] [cheat]` / `/bot list` / `/bot look <name>` / `/bot remove <name\|all>` | Bot 工具 |
+| `/bot difficulty [0.5-1.5]` | 设置全局 Bot 强度（OP；1.0 默认，1.5 更激进） |
 | `/wd alerts` / `/wd vl <player>` / `/wd ban <player>` / `/wd announce` | Watchdog 管理员工具 |
 | `/wd top` | Watchdog 历史违规排行榜 |
+| `/lb <bw\|sw> [stat]` | 玩家战绩排行榜（默认按胜场；也可按击杀、最终击杀、床、金币、星/等级） |
+| `/actest [leave\|rebuild]` | 反作弊测试服务器（独立世界，试着作弊看 Watchdog 是否抓住） |
+
+### 排行榜
+
+每个真人的战绩会持久化到 `plugins/OpenHypixel/profiles.yml`（Bed Wars 与 SkyWars 的胜场、击杀、最终击杀、破床、金币、星/等级）。`/lb <bw|sw> [stat]` 列出某游戏按胜场或其他统计的前 10 名；游戏菜单 →「个人设置」书里也能看到同一列表。**大厅排行榜**（`core.leaderboard-display`，默认开启）会把榜首显示在大厅出生点旁——用隐形盔甲架顶着悬浮名字，每分钟刷新一次。关闭真人匹配的玩家（只与 Bot 同场）会被排除，因此榜单只统计与真人对抗的对局。
 
 ### 反作弊命令
 

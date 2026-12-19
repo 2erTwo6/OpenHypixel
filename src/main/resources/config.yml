@@ -43,6 +43,25 @@ core:
   # 0 = no lobby bots. Also controlled by bots.enabled and bots.only-during-game below.
   lobby-bots: 15
 
+  # Fake tab entries padded into each lobby's tab list so the server looks busy without spawning entities.
+  # Real bots are only loaded when a game starts. > 0 turns lobby-bots off (fake entries replace them).
+  # 0 = off (use real lobby bots).
+  lobby-fake-tab: 70
+
+  # Lobby leaderboard shown as invisible armour stands (holographic names) next to the lobby spawn.
+  #   enabled: true          off to hide the board
+  #   rows: 10               lines shown
+  #   offset-x / offset-z: 4 where it stands, relative to the lobby spawn
+  #   interval-seconds: 60   how often the board refreshes
+  #   game: bw               main-lobby board (bw or sw); family lobbies show their own game
+  leaderboard-display:
+    enabled: true
+    rows: 10
+    offset-x: 4.0
+    offset-z: 4.0
+    interval-seconds: 60
+    game: bw
+
   # Legacy alias for players.count-mode: fake. Kept for compatibility; prefer the players section below.
   fake-player-counts: false
 
@@ -125,6 +144,8 @@ bots:
   only-during-game: false
   name-format: "BOT_%s"
   max-players: 0
+  # Global bot skill multiplier (0.5 easy, 1.0 default, 1.5 sweaty). Ops can change it live with /bot difficulty.
+  difficulty: 1.0
   cheater-percent: 0
   cheat-types: [KILLAURA, REACH, AUTOCLICKER, FLY, SPEED, SCAFFOLD, VELOCITY, NOFALL, FASTPLACE]
   # Optional skin overrides (defaults: fetch from Mojang, built-in sources).
@@ -267,7 +288,9 @@ via:
 #             none   no bans and no kicks; cheaters are allowed to keep playing
 # ---------------------------------------------------------------------------
 anticheat:
-  lobby: [hypixel2020]
+  # Server default profiles. Lobby and game start out the same (a player who sets their own mode sees the
+  # same anticheat everywhere unless they change it per scope); `game` may be set differently if you want it.
+  lobby: [openhypixel]
   game: [openhypixel]
   require-permission: false
   ban-mode: real
@@ -301,3 +324,11 @@ watchdog:
     # a drop, onGround=false) right before the attack make vanilla crit. Only that burst, followed by its attack, is
     # accepted (Critical, SurvivalFly, NoFall, Timer, FlyingFrequency, MorePackets, PacketOrder); anything else is checked.
     legacy-2020-crits-gap: false
+  # Random ban bot: every few minutes the Watchdog catches one bot so bans feel alive. Never bans real players.
+  #   enabled: false   off by default (turn on to make the network feel like a real 2020 server)
+  #   min-minutes: 3   shortest interval between two random bans
+  #   max-minutes: 10  longest interval
+  random-ban-bots:
+    enabled: false
+    min-minutes: 3
+    max-minutes: 10
