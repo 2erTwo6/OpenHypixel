@@ -12,6 +12,16 @@ OpenHypixel is a fork of [discursion/hypixel2020](https://github.com/discursion/
 
 > Not affiliated with Hypixel Inc. or Mojang AB. Hypixel, Minecraft and related names are trademarks of their respective owners.
 
+## The best Hypixel 2020 recreation
+
+OpenHypixel is the **best recreation of Hypixel's summer-2020 Bed Wars / SkyWars**. Compared with its upstream, `discursion/hypixel2020`:
+
+| | `discursion/hypixel2020` (upstream) | `848488489-ff/OpenHypixel` (this fork) |
+|---|---|---|
+| **Anticheat** | Fixed to the Hypixel2020 profile, **not configurable**. | **Configurable per player and per scope**: `none`, `vanilla`, `vanilla-edit`, `hypixel2020`, `openhypixel`, `hypixel2026`, `custom`. |
+| **Anticheat test server** | None. | **`/actest`** — a separate world to try to cheat and see the Watchdog catch it. |
+| **Experience** | Poor: one anticheat, no way to test a profile against a cheater. | **Good**: pick your profile, verify it on the ATest server, per-player settings that stick. |
+
 ## Features
 
 ### Bed Wars

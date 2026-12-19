@@ -12,6 +12,16 @@ OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixe
 
 > 本项目与 Hypixel Inc. 及 Mojang AB 无关。Hypixel、Minecraft 及相关名称归各自权利人所有。
 
+## 最佳的 Hypixel 2020 还原
+
+OpenHypixel 是 **Hypixel 2020 夏季版 Bed Wars / SkyWars 的最佳还原**。与上游 `discursion/hypixel2020` 对比：
+
+| | `discursion/hypixel2020`（上游） | `848488489-ff/OpenHypixel`（本分支） |
+|---|---|---|
+| **反作弊** | 固定为 Hypixel2020 配置，**不可调**。 | **可按玩家与作用域配置**：`none`、`vanilla`、`vanilla-edit`、`hypixel2020`、`openhypixel`、`hypixel2026`、`custom`。 |
+| **反作弊测试服务器** | 无。 | **`/actest`** —— 独立世界，可试着作弊看 Watchdog 是否抓住。 |
+| **体验** | 糟糕：只有一种反作弊，无法测试某个配置对作弊者的效果。 | **很好**：自选配置、在 ATest 服务器验证、按玩家保存的设置。 |
+
 ## 功能特性
 
 ### Bed Wars
