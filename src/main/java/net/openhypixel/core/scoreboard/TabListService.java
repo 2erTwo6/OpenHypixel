@@ -155,7 +155,11 @@ public final class TabListService implements Listener {
         try {
             net.openhypixel.api.game.GameManager gm = net.openhypixel.api.OpenHypixel.find(net.openhypixel.api.game.GameManager.class);
             if (gm instanceof net.openhypixel.core.game.GameManagerImpl) {
-                viewerGame = ((net.openhypixel.core.game.GameManagerImpl) gm).gameByWorld(viewer.getWorld());
+                net.openhypixel.core.game.GameManagerImpl gmi = (net.openhypixel.core.game.GameManagerImpl) gm;
+                viewerGame = gmi.gameByWorld(viewer.getWorld());
+                // A shared pre-game waiting world is not the game's own world: fall back to the game the viewer
+                // is actually queued in, so a waiting lobby is isolated like a game and never gets fake padding.
+                if (viewerGame == null) viewerGame = gmi.gameOf(viewer);
             }
         } catch (Throwable ignored) {}
         Set<UUID> present = new HashSet<UUID>();

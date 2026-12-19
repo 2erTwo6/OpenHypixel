@@ -62,10 +62,8 @@ core:
     interval-seconds: 60
     game: bw
 
-  # Anticheat test server (ACTest) - a separate world to try to cheat against your own profile.
-  #   zombies: 2   immobile zombies standing on the platform that only knock back (damage targets)
-  actest:
-    zombies: 2
+  # Anticheat test server (ACTest) - a separate, pure-void world to try to cheat against your own profile.
+  actest: {}
 
   # Legacy alias for players.count-mode: fake. Kept for compatibility; prefer the players section below.
   fake-player-counts: false

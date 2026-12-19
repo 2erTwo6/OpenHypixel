@@ -10,35 +10,28 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.WorldType;
-import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Random;
 
 /**
  * The anticheat test server: a separate, empty world ("ACTest") that is neither a lobby nor a game, reached from
  * the main menu's "Anticheat Test" game. The player's own anticheat profile applies there, so a cheat attempt
  * shows exactly what the server would catch in a real match. The inventory is cleared on arrival and filled with
- * a preset test kit; a few immobile zombies stand on the platform permanently (knock-back only, never die) as
- * targets. Dying respawns on the platform and falling off pulls the player back. Right-clicking the
+ * a preset test kit. Dying respawns on the platform and falling off pulls the player back. Right-clicking the
  * "Return to Main Lobby" bed leaves the test server. Joining cancels any matchmaking queue so a starting game
- * can never pull the player out of ACTest.
+ * can never pull the player out of ACTest. The world is pure void (no terrain, no mobs, no structures), so it
+ * never touches or costs anything from the overworld.
  */
 public final class ACTestService implements Listener {
     public static final String WORLD_NAME = "ACTest";
@@ -51,18 +44,15 @@ public final class ACTestService implements Listener {
 
     private final Core core;
     private World world;
-    private final List<Zombie> zombies = new ArrayList<Zombie>();
 
     /** Platform floor is y=63; falling below this (off the plate) pulls the player back onto it. */
     private static final int FALL_PULL_Y = 56;
-    private int zombieCount = 2;
 
     public ACTestService(Core core) { this.core = core; }
 
-    /** core.actest section (only the zombie count remains; the bridging area was removed). */
+    /** core.actest section. */
     public void configure(ConfigurationSection c) {
         if (c == null) return;
-        zombieCount = Math.max(0, Math.min(10, c.getInt("zombies", zombieCount)));
     }
 
     public void start() {
@@ -70,10 +60,6 @@ public final class ACTestService implements Listener {
     }
 
     public void stop() {
-        for (Zombie z : new ArrayList<Zombie>(zombies)) {
-            if (z != null && z.isValid()) z.remove();
-        }
-        zombies.clear();
         HandlerList.unregisterAll(this);
     }
 
@@ -108,8 +94,8 @@ public final class ACTestService implements Listener {
         w.setGameRuleValue("doMobSpawning", "false");
         w.setGameRuleValue("keepInventory", "true");
         w.setGameRuleValue("doWeatherCycle", "false");
+        w.setAutoSave(false);
         buildPlatform(w);
-        placeZombies(w);
         return w;
     }
 
@@ -198,7 +184,6 @@ public final class ACTestService implements Listener {
         lines.add(ChatColor.GRAY + "Anticheat test server");
         lines.add("");
         lines.add(ChatColor.GRAY + "Profile: " + ChatColor.WHITE + anticheatMode(p));
-        lines.add(ChatColor.GRAY + "Zombies: " + ChatColor.WHITE + "knock-back only");
         lines.add("");
         lines.add(ChatColor.GRAY + "Last flag: " + (check == null ? ChatColor.WHITE + "-"
                 : ChatColor.RED + check + ChatColor.YELLOW + " vl=" + String.format("%.2f", vl)));
@@ -275,64 +260,9 @@ public final class ACTestService implements Listener {
         }
     }
 
-    /** Rebuild the platform and re-place the zombies (in case someone broke them). */
+    /** Rebuild the platform (in case someone broke it). */
     public void rebuild() {
         World w = world();
-        if (w != null) {
-            buildPlatform(w);
-            placeZombies(w);
-        }
-    }
-
-    // ------------------------------------------------------------------ zombie targets
-
-    /** Place the configured number of immobile zombies standing on the platform (knock-back targets only). */
-    private void placeZombies(World w) {
-        for (Zombie z : new ArrayList<Zombie>(zombies)) {
-            if (z != null && z.isValid()) z.remove();
-        }
-        zombies.clear();
-        if (w == null || zombieCount <= 0) return;
-        Location base = w.getSpawnLocation();
-        for (int i = 0; i < zombieCount; i++) {
-            Location loc = new Location(w, base.getX() + 6.0, base.getY(), base.getZ() + (i * 3.0 - 1.5));
-            Zombie z = (Zombie) w.spawnEntity(loc, EntityType.ZOMBIE);
-            z.setRemoveWhenFarAway(false);
-            z.setCanPickupItems(false);
-            z.setCustomName(ChatColor.YELLOW + "Target" + ChatColor.GRAY + " (knock-back only)");
-            z.setCustomNameVisible(true);
-            try {
-                z.setTarget(null);
-                // 1.8.8 has no Bukkit setAI: stop the NMS AI so the zombie stands still (knock-back target).
-                Object handle = ((org.bukkit.craftbukkit.v1_8_R3.entity.CraftZombie) z).getHandle();
-                handle.getClass().getMethod("setNoAI", boolean.class).invoke(handle, true);
-            } catch (Throwable ignored) {}
-            zombies.add(z);
-        }
-    }
-
-    /** Zombies on the test server only knock back: a zombie never hurts a player and never dies (stays standing). */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onDamage(EntityDamageByEntityEvent e) {
-        if (!isACTest(e.getEntity().getWorld())) return;
-        if (e.getEntity() instanceof Player && e.getDamager() instanceof Zombie) {
-            if (e.getDamage() > 0) e.setDamage(0);      // zombie -> player: knock-back only
-            return;
-        }
-        if (e.getEntity() instanceof Zombie && zombies.contains(e.getEntity())) {
-            if (e.getDamage() > 0) e.setDamage(0);      // player -> zombie: it is a permanent target
-        }
-    }
-
-    /** Keep test-server zombies from dying to the void after being knocked off (they are meant to stay). */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onZombieDamage(EntityDamageEvent e) {
-        if (!(e.getEntity() instanceof Zombie)) return;
-        if (!zombies.contains(e.getEntity())) return;
-        if (e.getCause() == EntityDamageEvent.DamageCause.VOID) {
-            e.setCancelled(true);
-            Location s = e.getEntity().getWorld().getSpawnLocation();
-            e.getEntity().teleport(new Location(e.getEntity().getWorld(), s.getX() + 6.0, s.getY(), s.getZ()));
-        }
+        if (w != null) buildPlatform(w);
     }
 }
