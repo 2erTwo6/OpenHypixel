@@ -18,7 +18,7 @@ OpenHypixel is the **best recreation of Hypixel's summer-2020 Bed Wars / SkyWars
 
 | | `discursion/hypixel2020` (upstream) | `848488489-ff/OpenHypixel` (this fork) |
 |---|---|---|
-| **Anticheat** | Fixed to the Hypixel2020 profile, **not configurable**. | **Configurable per player and per scope**: `none`, `vanilla`, `vanilla-edit`, `hypixel2020`, `openhypixel`, `hypixel2026`, `custom`. |
+| **Anticheat** | Fixed to the Hypixel2020 profile, **not configurable**. | **Configurable per player and per scope**: `none`, `vanilla`, `vanilla-edit`, `hypixel2020`, `openhypixel`, `hypixel2026`, `custom`, plus an optional external `nopp` anticheat integration. |
 | **Anticheat test server** | None. | **A main-menu game** — a separate world to try to cheat and see the Watchdog catch it. |
 | **Experience** | Poor: one anticheat, no way to test a profile against a cheater. | **Good**: pick your profile, verify it on the ACTest server, per-player settings that stick. |
 
@@ -45,19 +45,22 @@ Solo and Teams, Normal and Insane. Cages, kits, loot tables, refills, Doom/end p
 
 ### Built-in Watchdog anticheat
 
-The Watchdog module is a full packet-level anticheat written for 1.8.8, with movement, combat, block, inventory and packet checks. It is entirely built in — **no third-party anticheat is supported** (no AAC/ACA/ACC, GrimAC or NoCheatPlus integration).
+The Watchdog module is a full packet-level anticheat written for 1.8.8, with movement, combat, block, inventory and packet checks. It is entirely built in — no AAC/ACA/ACC, GrimAC or NoCheatPlus integration is needed or bundled.
+
+An **optional** external anticheat, [Nopp](https://github.com/848488489-ff/Nopp-AntiCheat), can be integrated per player: `/anticheat nopp` (requires **Nopp 1.0.3+** and packetevents, and it must actually be loaded — the switch is rejected with a download hint otherwise). Nopp is **opt-in** — nobody is scanned by it unless they choose the nopp mode — and it is deliberately **never trusted for the bots' suspicion score** (it is unstable and covers few checks); our own Watchdog is the single source of truth for "is this player cheating".
 
 Every player has their **own** anticheat setting (separate lobby and game scopes), stored in `plugins/OpenHypixel/anticheat-players.yml`. Multiple profiles can be combined. Available profiles:
 
 | Profile | Behaviour |
 |---|---|
-| `none` | No checks at all (plain server behaviour). Players may fly. |
+| `none` | Does **not** lift the checks: a player who switches to `none` is still checked by every available check and still counted in the bots' suspicion score — `none` is **not a bypass** (turning the anticheat off must not stop detection, or it becomes an exploit). Only flight is left alone (`none` does not forbid flying). |
 | `hypixel2020` | 2020 Watchdog profile: every check, the legacy 2020 blind spots, no anti-knockback. |
 | `openhypixel` | Strict 1.8.9-style profile: every check plus anti-knockback (`VelocityCheck`). |
 | `hypixel2026` | Hypixel2026 profile: **every check is on** (the full strict set, like `openhypixel`) plus the rebuilt 2026 hack-client checks — HitBox, BackTrack, multi-target KillAura, GhostHand, Nuker and ChestAura. Flight is blocked and the legacy 2020 blind spots are off. |
 | `vanilla` | Vanilla checks only (flight, creative flight, no-fall); players may fly. |
 | `vanilla-edit` | Like `vanilla`, but flight is blocked. |
 | `custom` | Only the checks enabled in `anticheat.custom.checks`, with optional legacy gaps. |
+| `nopp` | External nopp anticheat integration (optional): requires Nopp 1.0.3+. Our own checks still run and stay the basis of the suspicion score (nopp is unstable and covers few checks). |
 
 The anticheat is built in the spirit of Hypixel's own Watchdog, and the `hypixel2026` profile is an exact rebuild of a 2026 hack client: the client's HitBox (expanded hitbox), BackTrack/FakeLag/LagRange (position rewinding), multi-target KillAura, GhostHand/FreeCam (out-of-reach interaction), Nuker (multi-block mining) and ChestAura (rapid container opening) were reverse-engineered and turned into server-side checks (`FIGHT_HITBOX`, `FIGHT_BACKTRACK`, `FIGHT_MULTITARGET`, `FIGHT_GHOSTHAND`, `BLOCKBREAK_NUKER`, `INVENTORY_CHESTAURA`). Because `hypixel2026` runs **every** check, a cheater using flight, kill aura or any other hack is caught by the same checks as on the strict profiles — the profile is not limited to its six new checks.
 
@@ -66,6 +69,12 @@ Also configurable: server default profiles for lobby and game, `anticheat.requir
 To make the network feel alive, `watchdog.random-ban-bots` (off by default) has the Watchdog catch one bot every few minutes: a real "[WD] ... was banned" alert, the "A player has been removed from your game." message in its game and the Hypixel ban screen all fire. It never bans a real player.
 
 The **anticheat test server** is a **game in the main menu** ("Anticheat Test"): a separate, pure-void world (neither a lobby nor a game) on a stone platform — no terrain, no mobs, no structures, so it never costs anything from the overworld. Join it and try to cheat: your own anticheat profile catches it there exactly like in a real match, without touching the normal lobbies or games. Your inventory is cleared on arrival and filled with a preset test kit (diamond sword, golden apples, bow & arrows, ender pearls, blocks, ...), and your scoreboard and tab list switch to the test server. Dying never dumps you into the main world: you respawn on the platform, and falling off the edge pulls you straight back. Every Watchdog flag is shown to you live with its violation level, both in chat and on the scoreboard. Right-click the **Return to Main Lobby** bed to go back.
+
+### Bots react to cheaters
+
+Every in-game bot scans for cheaters once a second: it reads the **highest violation level across every available Watchdog check** for each enemy it can actually see (identified, confidence > 0.4, within 40 blocks), and a player at/above **40 VL** is treated as a suspected cheater. Because the score reads *every* check — not a fixed subset — a cheater is caught no matter which anticheat mode they picked; and because `none` / `nopp` are **not** a bypass, even a player who switched to `none` or `nopp` keeps being checked and scored by our own Watchdog (nopp is never trusted for the score).
+
+When a bot sees a suspected cheater it sometimes **calls it out in English** — a random line from a pool of ~29 ("i think someone is hacking", "bro is cheating", "watchdog where", ...), spoken with a 75% chance and a ~10 s cooldown, and 15% of the time it files a `/wdr` report against them. In Bed Wars the same intel makes the bot defend earlier against a high-VL enemy, and it shouts **"defend the bed!"** (in English) when its bed is being broken.
 
 ### Store GUI
 
@@ -218,7 +227,7 @@ Admin subcommands (OP or `openhypixel.admin`):
 | `/anticheat ban <none\|real>` | Ban enforcement mode |
 | `/anticheat reload` | Reload the anticheat defaults and personal settings from disk |
 
-Modes are combined with `,` or `+` (e.g. `custom+openhypixel`); `none` must be used alone. Unknown third-party anticheat modes are rejected.
+Modes are combined with `,` or `+` (e.g. `custom+openhypixel`); `none` must be used alone. `nopp` is only accepted when the external Nopp anticheat is actually installed and loaded (Nopp 1.0.3+); otherwise the switch is rejected with a download hint.
 
 ## Configuration
 

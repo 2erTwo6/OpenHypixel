@@ -18,7 +18,7 @@ OpenHypixel 是 **Hypixel 2020 夏季版 Bed Wars / SkyWars 的最佳还原**。
 
 | | `discursion/hypixel2020`（上游） | `848488489-ff/OpenHypixel`（本分支） |
 |---|---|---|
-| **反作弊** | 固定为 Hypixel2020 配置，**不可调**。 | **可按玩家与作用域配置**：`none`、`vanilla`、`vanilla-edit`、`hypixel2020`、`openhypixel`、`hypixel2026`、`custom`。 |
+| **反作弊** | 固定为 Hypixel2020 配置，**不可调**。 | **可按玩家与作用域配置**：`none`、`vanilla`、`vanilla-edit`、`hypixel2020`、`openhypixel`、`hypixel2026`、`custom`，以及可选的**外部 nopp 反作弊集成**。 |
 | **反作弊测试服务器** | 无。 | **主菜单里的一个玩法** —— 独立世界，可试着作弊看 Watchdog 是否抓住。 |
 | **体验** | 糟糕：只有一种反作弊，无法测试某个配置对作弊者的效果。 | **很好**：自选配置、在 ACTest 服务器验证、按玩家保存的设置。 |
 
@@ -45,19 +45,22 @@ OpenHypixel 是 **Hypixel 2020 夏季版 Bed Wars / SkyWars 的最佳还原**。
 
 ### 内置 Watchdog 反作弊
 
-Watchdog 模块是专为 1.8.8 编写的完整数据包级反作弊，包含移动、战斗、方块、背包和封包检查。全部内置——**不支持任何第三方反作弊**（不集成 AAC/ACA/ACC、GrimAC 或 NoCheatPlus）。
+Watchdog 模块是专为 1.8.8 编写的完整数据包级反作弊，包含移动、战斗、方块、背包和封包检查。全部内置——不需要也不捆绑 AAC/ACA/ACC、GrimAC 或 NoCheatPlus。
+
+可选的**外部反作弊 [Nopp](https://github.com/848488489-ff/Nopp-AntiCheat)** 可以按玩家集成：`/anticheat nopp`（需要 **Nopp 1.0.3+** 与 packetevents，且必须真正加载——否则切换会被拒绝并提示下载地址）。Nopp 是**选择加入（opt-in）**——除非玩家选择了 nopp 模式，否则它不会扫描任何人——并且**从不作为 Bot 怀疑评分的依据**（它不稳定、检查少）；我们自己的 Watchdog 才是「该玩家是否作弊」的唯一判定来源。
 
 每个玩家都有**独立**的反作弊设置（大厅与对局两个作用域互不影响），保存在 `plugins/OpenHypixel/anticheat-players.yml`。多个配置可以组合使用。可用配置如下：
 
 | 配置 | 行为 |
 |---|---|
-| `none` | 完全不检查（纯服务器原版行为），允许飞行。 |
+| `none` | **不会解除检查**：切到 `none` 的玩家仍会被所有可用检查检查、仍计入 Bot 的怀疑评分——`none` **不是豁免**（关闭反作弊不能停止检测，否则就是漏洞）。只有飞行除外（`none` 不禁止飞行）。 |
 | `hypixel2020` | 2020 年 Watchdog 配置：启用全部检查、保留 2020 年旧版盲区、无反击退检查。 |
 | `openhypixel` | 严格的 1.8.9 风格配置：启用全部检查并包含反击退（`VelocityCheck`）。 |
 | `hypixel2026` | Hypixel2026 配置：**启用全部检查**（完整严格检查集，同 `openhypixel`），并叠加还原的 2026 年作弊客户端检查 —— HitBox、BackTrack、多目标 KillAura、GhostHand、Nuker 与 ChestAura。禁止飞行，无 2020 旧版盲区。 |
 | `vanilla` | 仅原版检查（飞行、创造飞行、NoFall）；允许玩家飞行。 |
 | `vanilla-edit` | 类似 `vanilla`，但禁止飞行。 |
 | `custom` | 仅启用 `anticheat.custom.checks` 中列出的检查，并可选开启旧版盲区。 |
+| `nopp` | 外部 nopp 反作弊集成（可选）：需要 Nopp 1.0.3+。我们自己的检查仍会运行，并继续作为怀疑评分的依据（nopp 不稳定、检查少）。 |
 
 反作弊遵循 Hypixel 自家 Watchdog 的设计，`hypixel2026` 配置是对一个 2026 年作弊客户端的精确还原：客户端的 HitBox（扩大碰撞箱）、BackTrack/FakeLag/LagRange（位置回退）、多目标 KillAura、GhostHand/FreeCam（超距交互）、Nuker（多方向挖掘）与 ChestAura（快速开箱）行为被逆向分析后转写为服务端检查（`FIGHT_HITBOX`、`FIGHT_BACKTRACK`、`FIGHT_MULTITARGET`、`FIGHT_GHOSTHAND`、`BLOCKBREAK_NUKER`、`INVENTORY_CHESTAURA`）。由于 `hypixel2026` 运行**所有**检查，使用飞行、杀戮光环或任何其他作弊方式的作弊者都会被与严格配置相同的检查抓住——该配置并不局限于这六个新检查。
 
@@ -66,6 +69,12 @@ Watchdog 模块是专为 1.8.8 编写的完整数据包级反作弊，包含移�
 为了让网络更有真实感，`watchdog.random-ban-bots`（默认关闭）会让 Watchdog 每隔几分钟「抓住」一个 Bot 并封禁：会触发真实的「[WD] ... 已被封禁」公告、其所在对局的「一名玩家已被移出对局」提示和 Hypixel 封禁界面。它永远不会封禁真人玩家。
 
 **反作弊测试服务器**是**主菜单里的一个玩法**（「Anticheat Test」）：一个独立的**纯虚空世界**（既不是大厅也不是对局），建在石制平台上——没有地形、没有生物、没有结构，完全不占用主世界资源。加入后试着作弊：你自己的反作弊配置会在那里像真实对局一样抓住你，而不影响正常大厅/对局。进入时物品栏会被清空并换成一套预设测试物品（钻石剑、金苹果、弓与箭、末影珍珠、方块……），计分板和 Tab 列表也会切换到测试服务器。死亡不会把你丢回主世界：你会重生在平台上，掉下平台边缘也会被直接拉回。每次 Watchdog 标记都会实时显示给你（聊天 + 计分板，含违规等级 VL）。右键 **Return to Main Lobby** 床即可返回大厅。
+
+### Bot 会举报作弊者
+
+每个对局内的 Bot 每秒扫描一次作弊者：对它能真正看到的每个敌人（已识别、置信度 > 0.4、40 格以内），读取其**所有可用 Watchdog 检查中的最高违规等级（VL）**，**VL ≥ 40** 即视为疑似作弊者。由于评分读取的是*所有*检查——而非固定子集——无论作弊者选了哪种反作弊模式都能被抓住；又因为 `none` / `nopp` **不是豁免**，即使切到 `none` 或 `nopp` 的玩家也仍会被我们自己的 Watchdog 检查并评分（nopp 从不作为评分依据）。
+
+当 Bot 看到疑似作弊者时，有时会用**英文喊话**：从约 29 条词库中随机抽一句（如 "i think someone is hacking"、"bro is cheating"、"watchdog where"……），75% 概率、约 10 秒冷却，并有 15% 概率对该玩家执行 `/wdr` 举报。Bed Wars 中同样的情报会让 Bot 对高 VL 敌人更早防御，并在床被拆时用英文喊 **"defend the bed!"**。
 
 ### 商店 GUI
 
@@ -214,7 +223,7 @@ OpenHypixel 可以完全独立运行。如果你自行安装 **ViaVersion**，Op
 | `/anticheat ban <none\|real>` | 封禁执行模式 |
 | `/anticheat reload` | 从磁盘重新加载反作弊默认值与个人设置 |
 
-多个模式可用 `,` 或 `+` 组合（例如 `custom+openhypixel`）；`none` 只能单独使用。未知的第三方反作弊模式会被拒绝。
+多个模式可用 `,` 或 `+` 组合（例如 `custom+openhypixel`）；`none` 只能单独使用。`nopp` 仅在外部 Nopp 反作弊真正安装并加载（Nopp 1.0.3+）时才被接受，否则切换会被拒绝并提示下载地址。
 
 ## 配置说明
 
