@@ -229,6 +229,7 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(P + "vanilla" + ChatColor.DARK_GRAY + " - vanilla checks only (flight, creative fly, no fall); flight allowed");
         s.sendMessage(P + "vanilla-edit" + ChatColor.DARK_GRAY + " - vanilla checks, flight blocked (same flight handling as Hypixel2020)");
         s.sendMessage(P + "custom" + ChatColor.DARK_GRAY + " - check list from anticheat.custom.checks");
+        s.sendMessage(P + "nopp" + ChatColor.DARK_GRAY + " - external nopp anticheat (opt-in; the plugin's own checks are skipped, nopp scans the player; needs Nopp 1.0.3+)");
     }
 
     private static String join(String[] a, int from) {
