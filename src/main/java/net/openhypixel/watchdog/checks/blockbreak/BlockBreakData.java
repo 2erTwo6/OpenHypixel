@@ -29,6 +29,11 @@ public final class BlockBreakData {
 
     /** NCP FastBreak contention buffer (ms). */
     public double fastBreakBuffer = FastBreak.BUFFER;
+    /** Consecutive fast-break flags (continuous wrong dig speed) and the last one's time. */
+    public int fastBreakStreak;
+    public long lastFastBreakMs;
+    /** > now = the player is marked by the fast-break chain (Hypixel 2026: a marked player's dig is reverted). */
+    public long fastBreakMarkedUntil;
 
     public Dig start(int x, int y, int z, long now, long tick, int swings) {
         Dig d = digs[head];

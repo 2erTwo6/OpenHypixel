@@ -130,9 +130,9 @@ final class MovingPacketListener implements PacketHub.Listener {
     }
 
     @Override
-    public void onOutbound(Player p, Packet<?> packet) {
+    public boolean onOutbound(Player p, Packet<?> packet) {
         MovingData d = eng.get(p);
-        if (d == null) return;
+        if (d == null) return true;
         if (packet instanceof PacketPlayOutPosition) {
             onPosition(p, d, (PacketPlayOutPosition) packet);
         } else if (packet instanceof PacketPlayOutEntityVelocity) {
@@ -167,6 +167,7 @@ final class MovingPacketListener implements PacketHub.Listener {
                 }
             }
         }
+        return true;
     }
 
     private void onPosition(Player p, MovingData d, PacketPlayOutPosition pp) {

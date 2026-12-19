@@ -112,6 +112,9 @@ public final class BlockBreakChecks implements Listener, PacketCheck {
             if (fresh && !instant && p.getGameMode() != GameMode.CREATIVE) {
                 if (fastBreak.check(p, d, b, dig.stopMs - dig.startMs)) cancel = true;
             }
+            // Hypixel 2026: a player marked by the continuous fast-break chain is reverted on any dig (the block is
+            // not actually broken) — scaffold / fast-dig bounce-back.
+            if (d.dig.fastBreakMarkedUntil > System.currentTimeMillis()) cancel = true;
             if (reach.check(p, d, b)) cancel = true;
             if (direction.check(p, d, b)) cancel = true;
             if (fresh && noSwing.onBreak(p, d, dig, instant)) cancel = true;

@@ -84,7 +84,10 @@ public final class PacketInjector implements Listener {
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
             if (msg instanceof Packet) {
-                try { PacketHub.dispatchOutbound(player, (Packet<?>) msg); } catch (Throwable ignored) {}
+                boolean pass;
+                try { pass = PacketHub.dispatchOutbound(player, (Packet<?>) msg); }
+                catch (Throwable t) { pass = true; }
+                if (!pass) return; // dropped (e.g. fog of war): never reaches this client
             }
             super.write(ctx, msg, promise);
         }

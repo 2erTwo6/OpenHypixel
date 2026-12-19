@@ -276,7 +276,7 @@ public final class VirtualClient implements BotController, FakeNetworkManager.Si
     /** FakeNetworkManager sink: any thread. */
     @Override
     public void onServerPacket(Packet<?> p) {
-        PacketHub.dispatchOutbound(player, p);
+        if (!PacketHub.dispatchOutbound(player, p)) return; // dropped (e.g. fog of war)
         Class<?> c = p.getClass();
         if (c == PacketPlayOutKeepAlive.class && KEEPALIVE_IN_ID != null) { scheduleKeepAlive(p); return; }
         boolean keep;

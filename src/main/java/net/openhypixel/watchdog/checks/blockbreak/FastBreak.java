@@ -51,7 +51,14 @@ public final class FastBreak extends Check {
             if (bd.fastBreakBuffer < 0) {
                 double vl = -bd.fastBreakBuffer / 100.0;
                 bd.fastBreakBuffer = 0;
-                return flag(p, Math.max(1.0, vl), det);
+                boolean cancel = flag(p, Math.max(1.0, vl), det);
+                // continuous wrong dig speed marks the player: a fast-breaker flagged repeatedly (Hypixel 2026) is
+                // remembered, and then its scaffold / digging gets reverted (the block is not actually broken).
+                long ms = System.currentTimeMillis();
+                bd.fastBreakStreak = (ms - bd.lastFastBreakMs <= 5000) ? bd.fastBreakStreak + 1 : 1;
+                bd.lastFastBreakMs = ms;
+                if (bd.fastBreakStreak >= 3) bd.fastBreakMarkedUntil = ms + 60000; // marked for 60 s
+                return cancel;
             }
             debug(p, det + " buffer=" + (int) bd.fastBreakBuffer);
             return false;

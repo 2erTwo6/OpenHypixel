@@ -17,7 +17,8 @@ public final class PacketHub {
     public interface Listener {
         /** @return false to drop the packet (it never reaches the server). */
         boolean onInbound(Player player, Packet<?> packet);
-        default void onOutbound(Player player, Packet<?> packet) {}
+        /** @return false to drop the packet before it is sent to this player (e.g. fog of war). */
+        default boolean onOutbound(Player player, Packet<?> packet) { return true; }
     }
 
     private static final List<Listener> LISTENERS = new CopyOnWriteArrayList<>();
@@ -35,9 +36,12 @@ public final class PacketHub {
         return pass;
     }
 
-    public static void dispatchOutbound(Player player, Packet<?> packet) {
+    /** @return false if any listener dropped the packet (it must not be sent to the player). */
+    public static boolean dispatchOutbound(Player player, Packet<?> packet) {
+        boolean pass = true;
         for (Listener l : LISTENERS) {
-            try { l.onOutbound(player, packet); } catch (Throwable ignored) {}
+            try { if (!l.onOutbound(player, packet)) pass = false; } catch (Throwable ignored) {}
         }
+        return pass;
     }
 }

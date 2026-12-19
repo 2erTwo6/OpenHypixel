@@ -43,6 +43,11 @@ public final class WatchdogModule implements Module {
         InventoryChecks.register(service, router, plugin);
         PacketHub.register(router);
 
+        // Fog of war (experimental, off by default): only send a client the positions of players it can see.
+        net.openhypixel.watchdog.fog.FogOfWar fog = new net.openhypixel.watchdog.fog.FogOfWar();
+        service.anticheat().setFog(fog);
+        PacketHub.register(fog);
+
         WatchdogCommand wd = new WatchdogCommand(service);
         PluginCommand c = plugin.getCommand("wd");
         if (c != null) { c.setExecutor(wd); c.setTabCompleter(wd); }

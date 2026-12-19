@@ -82,6 +82,10 @@ public final class AnticheatService {
     private final Map<UUID, EnumSet<Mode>> playerModes = new ConcurrentHashMap<UUID, EnumSet<Mode>>();
     private volatile boolean requirePermission;
     private volatile boolean banReal;
+    private volatile boolean fogOfWar;
+    private volatile double fogFov = 180.0;
+    private volatile double fogFovVertical = 90.0;
+    private volatile net.openhypixel.watchdog.fog.FogOfWar fog;
     private volatile EnumSet<CheckType> customChecks = EnumSet.noneOf(CheckType.class);
     private volatile boolean customHoverGap, customBhopGap, customVelocityGap, customNoFallGap, customCritsGap;
 
@@ -97,6 +101,7 @@ public final class AnticheatService {
     // ------------------------------------------------------------------ config
 
     public void load() {
+        plugin.reloadConfig(); // pick up on-disk changes (e.g. fog-of-war) before reading the section
         ConfigurationSection s = plugin.getConfig().getConfigurationSection("anticheat");
         if (s != null) {
             this.requirePermission = s.getBoolean("require-permission", requirePermission);
@@ -120,6 +125,15 @@ public final class AnticheatService {
             }
             String bm = s.getString("ban-mode", banReal ? "real" : "none");
             this.banReal = !("none".equalsIgnoreCase(bm) || "off".equalsIgnoreCase(bm) || "false".equalsIgnoreCase(bm));
+            // Fog of war (experimental, default off): the server only sends a client the position updates of players
+            // it can actually see. Hypixel has not applied it to every mode yet, so it may be rolled back.
+            this.fogOfWar = s.getBoolean("fog-of-war", fogOfWar);
+            this.fogFov = s.getDouble("fog-fov", 180.0);
+            this.fogFovVertical = s.getDouble("fog-fov-vertical", 90.0);
+            if (fog != null) {
+                fog.setEnabled(fogOfWar);
+                fog.setFov(fogFov, fogFovVertical);
+            }
             ConfigurationSection c = s.getConfigurationSection("custom");
             if (c != null) {
                 EnumSet<CheckType> checks = EnumSet.noneOf(CheckType.class);
@@ -185,6 +199,9 @@ public final class AnticheatService {
         }
         plugin.getConfig().set("anticheat.require-permission", requirePermission);
         plugin.getConfig().set("anticheat.ban-mode", banReal ? "real" : "none");
+        plugin.getConfig().set("anticheat.fog-of-war", fogOfWar);
+        plugin.getConfig().set("anticheat.fog-fov", fogFov);
+        plugin.getConfig().set("anticheat.fog-fov-vertical", fogFovVertical);
         try { plugin.saveConfig(); } catch (Throwable ignored) { return false; }
         return true;
     }
@@ -244,6 +261,15 @@ public final class AnticheatService {
     public void setRequirePermission(boolean v) { this.requirePermission = v; }
     public boolean banReal() { return banReal; }
     public void setBanReal(boolean real) { this.banReal = real; }
+
+    /** Fog of war is experimental and off by default (Hypixel has not applied it to every mode yet). */
+    public boolean fogOfWar() { return fogOfWar; }
+
+    /** Bind the FogOfWar listener so config changes (load/reload) keep it in sync. */
+    public void setFog(net.openhypixel.watchdog.fog.FogOfWar f) {
+        this.fog = f;
+        if (f != null) f.setEnabled(fogOfWar);
+    }
 
     /** True if this sender may change their own anticheat mode (admin, or any player when require-permission is off). */
     public boolean canSwitch(CommandSender sender) {

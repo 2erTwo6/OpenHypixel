@@ -67,10 +67,10 @@ public final class PacketRouter implements PacketHub.Listener {
     }
 
     @Override
-    public void onOutbound(Player p, Packet<?> packet) {
-        if (p == null || packet == null) return;
+    public boolean onOutbound(Player p, Packet<?> packet) {
+        if (p == null || packet == null) return true;
         PlayerData d = service.dataIfPresent(p.getUniqueId());
-        if (d == null) return;
+        if (d == null) return true;
         long now = System.currentTimeMillis();
         synchronized (d) {
             if (packet instanceof PacketPlayOutEntityVelocity) {
@@ -82,6 +82,7 @@ public final class PacketRouter implements PacketHub.Listener {
                 try { c.onOutbound(p, d, packet, now); } catch (Throwable t) { error(t); }
             }
         }
+        return true;
     }
 
     private void error(Throwable t) {
