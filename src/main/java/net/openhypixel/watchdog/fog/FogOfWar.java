@@ -9,31 +9,68 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
 
-import java.lang.reflect.Method;
+import java.lang.reflect.Field;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Fog of war (Hypixel-style anticheat visibility). The server only sends a client the POSITION updates of players
- * it can actually see (clear line of sight within a range); updates for hidden players are dropped, so a client
- * never receives fresh positions of someone behind a wall / far away. This is deliberately EXPERIMENTAL and OFF by
- * default (anticheat.fog-of-war: false): Hypixel has not applied a fog of war to every mode yet and it may be rolled
- * back. It only filters the position/rotation/teleport packets — the spawn packet is kept, so a hidden player is
- * frozen at its last known position rather than removed from the client's world.
+ * it can actually SEE: the target must be inside the player's field of view (yaw/pitch vs. the FOV cone) AND have a
+ * clear line of sight within a range. Updates of hidden players are dropped, so a client never receives fresh
+ * positions of someone behind a wall, far away, or behind its back — this defeats a locally simulated ESP (180° FOV
+ * + yaw/pitch-rate prediction), which has nothing to show for a target it never received.
+ *
+ * <p>EXPERIMENTAL and OFF by default ({@code anticheat.fog-of-war: false}): Hypixel has not applied a fog of war to
+ * every mode yet and it may be rolled back. Only the position/rotation/teleport packets are filtered; the spawn
+ * packet is kept, so a hidden player is frozen at its last known position rather than removed from the world.
+ * Bot clients are NOT fogged (they are the anticheat's own eyes and must see every player); a cheating bot player
+ * is still a target and is fogged like any human.
+ *
+ * <p>The visibility set is recomputed on the MAIN thread every tick (Bukkit API is not thread-safe), and the Netty
+ * outbound path only reads the cached set — no cross-thread Bukkit access, which is what made the fog flaky. The
+ * entity id is read reflectively from the {@code protected int a} FIELD (there is no {@code a()} accessor in 1.8.8).
  */
 public final class FogOfWar implements PacketHub.Listener {
     private static final double RANGE = 64.0;
     private static final double STEP = 0.5;
+
+    private final JavaPlugin plugin;
+    private final Map<Integer, Set<Integer>> visible = new ConcurrentHashMap<Integer, Set<Integer>>();
 
     private volatile boolean enabled;
     /** Horizontal field of view (degrees) used to decide whether the player is actually LOOKING at the target. */
     private volatile double fovDegrees = 180.0;
     private volatile double fovVerticalDegrees = 90.0;
 
+    private volatile int taskId = -1;
+
+    public FogOfWar(JavaPlugin plugin) { this.plugin = plugin; }
+
     public void setEnabled(boolean e) { this.enabled = e; }
     public boolean enabled() { return enabled; }
     public void setFov(double horizontal, double vertical) {
         this.fovDegrees = Math.max(1, Math.min(360, horizontal));
         this.fovVerticalDegrees = Math.max(1, Math.min(180, vertical));
+    }
+
+    /** Start the per-tick visibility recompute on the main thread. */
+    public void start() {
+        if (taskId == -1 && plugin != null) {
+            taskId = plugin.getServer().getScheduler().runTaskTimer(plugin, this::recompute, 1L, 1L).getTaskId();
+        }
+    }
+
+    public void stop() {
+        if (taskId != -1 && plugin != null) {
+            plugin.getServer().getScheduler().cancelTask(taskId);
+            taskId = -1;
+        }
+        visible.clear();
     }
 
     @Override
@@ -44,36 +81,45 @@ public final class FogOfWar implements PacketHub.Listener {
     @Override
     public boolean onOutbound(Player receiver, Packet<?> packet) {
         if (!enabled || receiver == null || packet == null) return true;
-        // Bot clients are NOT fogged: they are the anticheat's own eyes and must see every player. Only real
-        // clients (and through them a cheater's ESP) are limited to what they can actually see. A cheating BOT
-        // player is still a TARGET and is fogged like any human — its ESP gets nothing it cannot see either.
+        // Bot clients are NOT fogged: they are the anticheat's own eyes and must see every player.
         if (net.openhypixel.watchdog.framework.Util.isBot(receiver)) return true;
         // only the position/rotation/teleport/head packets carry a hidden-player position the client must not get
-        boolean pos;
-        int id;
-        if (packet instanceof PacketPlayOutEntity) {
-            id = reflectEntityId(packet, entityIdMethod);
-            pos = id >= 0;
-        } else if (packet instanceof PacketPlayOutEntityTeleport) {
-            id = reflectEntityId(packet, entityTeleportIdMethod);
-            pos = id >= 0;
-        } else if (packet instanceof PacketPlayOutEntityHeadRotation) {
-            id = reflectEntityId(packet, headRotationIdMethod);
-            pos = id >= 0;
-        } else {
-            return true;
-        }
-        if (!pos || id == receiver.getEntityId()) return true;
-        return canSee(receiver, id);
+        boolean pos = packet instanceof PacketPlayOutEntity
+                || packet instanceof PacketPlayOutEntityTeleport
+                || packet instanceof PacketPlayOutEntityHeadRotation;
+        if (!pos) return true;
+        int id = entityId(packet);
+        if (id < 0 || id == receiver.getEntityId()) return true;
+        // Read the main-thread computed visibility set; if it is not ready yet, be conservative and send.
+        Set<Integer> s = visible.get(receiver.getEntityId());
+        return s == null || s.contains(id);
     }
 
-    /** Line of sight from the receiver's eyes to the target entity (opaque blocks block the view). */
-    private boolean canSee(Player receiver, int entityId) {
+    /** Main-thread per-tick recompute of every real client's visible-player set. */
+    private void recompute() {
+        if (!enabled) {
+            if (!visible.isEmpty()) visible.clear();
+            return;
+        }
+        Collection<? extends Player> players = plugin.getServer().getOnlinePlayers();
+        for (Player r : players) {
+            if (r == null || !r.isOnline() || net.openhypixel.watchdog.framework.Util.isBot(r)) {
+                visible.remove(r == null ? -1 : r.getEntityId());
+                continue;
+            }
+            Set<Integer> set = new HashSet<Integer>();
+            for (Player t : players) {
+                if (t == null || t == r || !t.isOnline() || t.isDead() || !t.isValid()) continue;
+                if (canSee(r, t)) set.add(t.getEntityId());
+            }
+            visible.put(r.getEntityId(), set);
+        }
+    }
+
+    /** Main-thread only: the target is visible when it is inside the FOV cone AND within range AND line-of-sight clear. */
+    private boolean canSee(Player receiver, Player target) {
         World w = receiver.getWorld();
-        net.minecraft.server.v1_8_R3.Entity nms = nmsEntity(w, entityId);
-        if (nms == null) return true; // unknown/missing: don't hide
-        org.bukkit.entity.Entity target = nms.getBukkitEntity();
-        if (!(target instanceof Player)) return true; // only hide other players
+        if (w != target.getWorld()) return false;
         Location from = receiver.getEyeLocation();
         Location to = target.getLocation().add(0, 1.0, 0);
         double dx = to.getX() - from.getX(), dy = to.getY() - from.getY(), dz = to.getZ() - from.getZ();
@@ -81,8 +127,7 @@ public final class FogOfWar implements PacketHub.Listener {
         if (dist > RANGE) return false;
         if (dist < 0.01) return true; // same position: always visible
         // The player must actually be LOOKING at the target (yaw + pitch inside the FOV cone) — a player with
-        // their back turned does not see the target even with a clear line. This is what defeats a locally
-        // simulated ESP (180° FOV + yaw/pitch-rate prediction): the server only sends what the player can see.
+        // their back turned does not see the target even with a clear line.
         double yaw = receiver.getLocation().getYaw();
         double pitch = receiver.getLocation().getPitch();
         double targetYaw = Math.toDegrees(Math.atan2(-dx, dz));
@@ -101,41 +146,6 @@ public final class FogOfWar implements PacketHub.Listener {
         return a;
     }
 
-    /** Look an entity up by its network id through the world's entitiesById map (reflective, 1.8.x-safe). */
-    private static net.minecraft.server.v1_8_R3.Entity nmsEntity(World w, int id) {
-        if (ENTITIES_BY_ID == null) return null;
-        try {
-            Object map = ENTITIES_BY_ID.get(((org.bukkit.craftbukkit.v1_8_R3.CraftWorld) w).getHandle());
-            if (map == null) return null;
-            Object e = entitiesByIdGet.invoke(map, id);
-            return e instanceof net.minecraft.server.v1_8_R3.Entity ? (net.minecraft.server.v1_8_R3.Entity) e : null;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private static final java.lang.reflect.Field ENTITIES_BY_ID = findEntitiesById();
-    private static final java.lang.reflect.Method entitiesByIdGet = findGet();
-
-    private static java.lang.reflect.Field findEntitiesById() {
-        try {
-            java.lang.reflect.Field f = net.minecraft.server.v1_8_R3.World.class.getDeclaredField("entitiesById");
-            f.setAccessible(true);
-            return f;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private static java.lang.reflect.Method findGet() {
-        try {
-            Class<?> map = net.minecraft.server.v1_8_R3.World.class.getDeclaredField("entitiesById").getType();
-            return map.getMethod("get", int.class);
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
     private static boolean lineOfSight(World w, Location from, Location to, double dist) {
         int steps = Math.max(1, (int) Math.ceil(dist / STEP));
         double dx = (to.getX() - from.getX()) / steps, dy = (to.getY() - from.getY()) / steps, dz = (to.getZ() - from.getZ()) / steps;
@@ -148,26 +158,35 @@ public final class FogOfWar implements PacketHub.Listener {
         return true;
     }
 
-    // ---- entity-id extraction, reflective and safe (method names differ across 1.8.x NMS) ----
+    // ---- entity-id extraction: 1.8.8 keeps the id in a PROTECTED FIELD `a` (no a() accessor) ----
 
-    private static final Method entityIdMethod = findId(PacketPlayOutEntity.class);
-    private static final Method entityTeleportIdMethod = findId(PacketPlayOutEntityTeleport.class);
-    private static final Method headRotationIdMethod = findId(PacketPlayOutEntityHeadRotation.class);
+    private static final Map<Class<?>, Field> FIELD_CACHE = new ConcurrentHashMap<Class<?>, Field>();
 
-    private static Method findId(Class<?> c) {
-        for (Method m : c.getMethods()) {
-            if (m.getName().equals("a") && m.getParameterTypes().length == 0 && m.getReturnType() == int.class) return m;
+    private static int entityId(Packet<?> packet) {
+        Class<?> c = packet.getClass();
+        while (c != null && c != Object.class) {
+            Field f = FIELD_CACHE.get(c);
+            if (f == null) {
+                try {
+                    f = c.getDeclaredField("a");
+                    f.setAccessible(true);
+                    FIELD_CACHE.put(c, f);
+                } catch (Throwable t) {
+                    FIELD_CACHE.put(c, NO_FIELD);
+                    c = c.getSuperclass();
+                    continue;
+                }
+            }
+            if (f == NO_FIELD) { c = c.getSuperclass(); continue; }
+            try { return f.getInt(packet); } catch (Throwable t) { return -1; }
         }
-        return null;
+        return -1;
     }
 
-    private static int reflectEntityId(Packet<?> packet, Method m) {
-        if (m == null) return -1;
-        try {
-            Object id = m.invoke(packet);
-            return id instanceof Number ? ((Number) id).intValue() : -1;
-        } catch (Throwable t) {
-            return -1;
-        }
+    private static final Field NO_FIELD;
+    static {
+        Field nf = null;
+        try { nf = Field.class.getDeclaredField("NO_FIELD"); } catch (Throwable ignored) {}
+        NO_FIELD = nf; // a sentinel; never actually a real field of a packet class
     }
 }

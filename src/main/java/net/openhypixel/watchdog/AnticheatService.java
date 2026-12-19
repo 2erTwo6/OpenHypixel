@@ -468,6 +468,9 @@ public final class AnticheatService {
     /** True if the internal framework should run this check for this player right now. */
     public boolean allows(Player p, CheckType t) {
         if (p == null || t == null) return true;
+        // Bots are directly exempt: checking every bot player loads the server, so the anticheat does not run
+        // against them at all (their AI, the callouts and the fog-of-war targeting are unaffected).
+        if (net.openhypixel.watchdog.framework.Util.isBot(p)) return false;
         EnumSet<Mode> modes = modesFor(p);
         for (Mode m : modes) {
             // 'none' is NOT a bypass: turning the anticheat off must not stop our own checks, or a player who
@@ -501,6 +504,7 @@ public final class AnticheatService {
      */
     public boolean punishes(Player p) {
         if (p == null) return true;
+        if (net.openhypixel.watchdog.framework.Util.isBot(p)) return false; // bots are exempt, never punished
         EnumSet<Mode> modes = modesFor(p);
         if (modes.isEmpty()) return true;
         for (Mode m : modes) {
@@ -545,6 +549,7 @@ public final class AnticheatService {
     /** Vanilla (Edit), Hypixel2026 and the full profiles forbid flight; plain Vanilla lets players fly. */
     public boolean noFlight(Player p) {
         if (p == null) return false;
+        if (net.openhypixel.watchdog.framework.Util.isBot(p)) return false; // bots are exempt, flight is theirs
         EnumSet<Mode> modes = modesFor(p);
         return modes.contains(Mode.VANILLA_EDIT) || modes.contains(Mode.HYPIXEL2020)
                 || modes.contains(Mode.OPENHYPIXEL) || modes.contains(Mode.HYPIXEL2026);
@@ -552,6 +557,7 @@ public final class AnticheatService {
 
     public boolean allowsFlight(Player p) {
         if (p == null) return false;
+        if (net.openhypixel.watchdog.framework.Util.isBot(p)) return true; // bots are exempt, may fly freely
         EnumSet<Mode> modes = modesFor(p);
         return modes.contains(Mode.VANILLA) && !noFlight(p);
     }

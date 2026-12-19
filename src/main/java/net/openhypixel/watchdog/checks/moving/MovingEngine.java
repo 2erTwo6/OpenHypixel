@@ -6,6 +6,7 @@ import net.openhypixel.api.watchdog.WatchdogService;
 import net.openhypixel.watchdog.checks.net.FlagDispatcher;
 import net.openhypixel.watchdog.checks.net.NetChecks;
 import net.openhypixel.watchdog.checks.net.PacketClock;
+import net.openhypixel.watchdog.framework.Util;
 import net.minecraft.server.v1_8_R3.EntityPlayer;
 import net.minecraft.server.v1_8_R3.GenericAttributes;
 import org.bukkit.Bukkit;
@@ -277,8 +278,10 @@ final class MovingEngine {
             d.noFallDist = h.fallDistance;
             return;
         }
-        Location sb = processor.process(p, d, batch, true);
-        if (sb != null) { logSetback(p, sb, "move"); ev.setTo(sb); }
+        if (!Util.isBot(p)) {
+            Location sb = processor.process(p, d, batch, true);
+            if (sb != null) { logSetback(p, sb, "move"); ev.setTo(sb); }
+        }
     }
 
     private static boolean matches(FlyingEntry e, Location to, EntityPlayer h) {
@@ -351,8 +354,10 @@ final class MovingEngine {
             batch.add(head);
         }
         if (batch != null) {
-            Location sb = processor.process(p, d, batch, false);
-            if (sb != null) { logSetback(p, sb, "tick"); p.teleport(sb, PlayerTeleportEvent.TeleportCause.UNKNOWN); }
+            if (!Util.isBot(p)) {
+                Location sb = processor.process(p, d, batch, false);
+                if (sb != null) { logSetback(p, sb, "tick"); p.teleport(sb, PlayerTeleportEvent.TeleportCause.UNKNOWN); }
+            }
         }
         d.prevTickSeq = d.inSeq;
 

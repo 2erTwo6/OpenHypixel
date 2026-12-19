@@ -160,7 +160,16 @@ final class MoveProcessor {
             }
             SurvivalFly.check(eng, c);
         } else if (c.flyingMode) CreativeFly.check(eng, c);
-        else SurvivalFly.check(eng, c);
+        else {
+            SurvivalFly.check(eng, c);
+            // A no-flight profile must also catch a fly hack that never set isFlying (allowFlight stays false,
+            // so flyingMode is false): the client hovers in the air and SurvivalFly's speed model accepts the slow
+            // motion, so it was never flagged — the "can fly" hole. Flag the sustained hover directly.
+            if (!c.creativeLike && eng.noFlight(c.player)
+                    && eng.active(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY)) {
+                checkHover(eng, c, d);
+            }
+        }
         NoFall.check(eng, c);
         if (!c.spectator) Passable.check(eng, c);
 
@@ -246,6 +255,30 @@ final class MoveProcessor {
             return boots.getEnchantmentLevel(Enchantment.DEPTH_STRIDER);
         } catch (Throwable t) {
             return 0;
+        }
+    }
+
+    /**
+     * No-flight profile, player is not in flyingMode (the client fly hack never set isFlying): a sustained airborne
+     * hover with almost no motion is a violation — the player is flying without the server knowing. ~40 ticks (2 s)
+     * of hovering in place, with no knockback / liquid / ladder / web support, flags forbidden flight.
+     */
+    private static void checkHover(MovingEngine eng, MoveContext c, MovingData d) {
+        boolean air = !c.from.ground && !c.to.ground
+                && !c.from.climbable && !c.to.climbable
+                && !c.from.liquidLoose && !c.to.liquidLoose
+                && !c.from.web && !c.to.web
+                && c.velocities.isEmpty() && d.leniencyTicks == 0;
+        if (air && c.hasPos && Math.abs(c.dy) < 0.04 && c.hDist < 0.06) {
+            d.hoverTicks++;
+            if (d.hoverTicks >= 40) {
+                d.hoverTicks = 0;
+                boolean cancel = eng.flag(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY, 5.0,
+                        "forbidden flight (sustained hover, no-flight profile)");
+                if (cancel) c.requestSetback(c.fromLocation());
+            }
+        } else {
+            d.hoverTicks = 0;
         }
     }
 }
