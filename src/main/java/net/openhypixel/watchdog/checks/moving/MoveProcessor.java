@@ -157,33 +157,39 @@ final class MoveProcessor {
                     + " active=" + eng.active(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY)
                     + " hover=" + d.hoverTicks + " len=" + d.leniencyTicks + " hasPos=" + c.hasPos
                     + " dy=" + String.format("%.3f", c.dy) + " h=" + String.format("%.3f", c.hDist)
+                    + " amp=" + d.speedAmp + " vel=" + c.velocities.size()
+                    + " spd=" + String.format("%.3f", c.moveSpeed)
                     + " ground=" + c.from.ground + "->" + c.to.ground);
         }
         c.legacyHover = eng.legacy(c.player, "hover") && legacyHoverPattern(c, d);
-        VelocityCheck.check(eng, c);
-        if (c.flyingMode && !c.creativeLike && eng.noFlight(c.player) && !eng.spectator(c.player)) {
-            // Flying where the profile forbids it (survival/adventure flight, e.g. a fly hack or leftover op
-            // flight): flag the flight itself — SurvivalFly's speed model would accept a slow vertical/hover
-            // flight (dy 0.375 < jump 0.42), so the mere act of flying in a no-flight profile is a violation.
-            if (h.abilities.isFlying && eng.active(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY)) {
-                boolean cancel = eng.flag(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY, 5.0,
-                        "forbidden flight (no-flight profile)");
-                if (cancel) c.requestSetback(c.fromLocation());
+        if (!eng.spectator(c.player)) {
+            VelocityCheck.check(eng, c);
+            if (c.flyingMode && !c.creativeLike && eng.noFlight(c.player) && !eng.spectator(c.player)) {
+                // Flying where the profile forbids it (survival/adventure flight, e.g. a fly hack or leftover op
+                // flight): flag the flight itself — SurvivalFly's speed model would accept a slow vertical/hover
+                // flight (dy 0.375 < jump 0.42), so the mere act of flying in a no-flight profile is a violation.
+                if (h.abilities.isFlying && eng.active(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY)) {
+                    boolean cancel = eng.flag(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY, 5.0,
+                            "forbidden flight (no-flight profile)");
+                    if (cancel) c.requestSetback(c.fromLocation());
+                }
+                SurvivalFly.check(eng, c);
+            } else if (c.flyingMode) CreativeFly.check(eng, c);
+            else {
+                SurvivalFly.check(eng, c);
+                // A no-flight profile must also catch a fly hack that never set isFlying (allowFlight stays false,
+                // so flyingMode is false): the client hovers in the air and SurvivalFly's speed model accepts the slow
+                // motion, so it was never flagged — the "can fly" hole. Flag the sustained hover directly.
+                if (!c.creativeLike && eng.noFlight(c.player)
+                        && eng.active(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY)) {
+                    checkHover(eng, c, d);
+                }
             }
-            SurvivalFly.check(eng, c);
-        } else if (c.flyingMode) CreativeFly.check(eng, c);
-        else {
-            SurvivalFly.check(eng, c);
-            // A no-flight profile must also catch a fly hack that never set isFlying (allowFlight stays false,
-            // so flyingMode is false): the client hovers in the air and SurvivalFly's speed model accepts the slow
-            // motion, so it was never flagged — the "can fly" hole. Flag the sustained hover directly.
-            if (!c.creativeLike && eng.noFlight(c.player)
-                    && eng.active(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY)) {
-                checkHover(eng, c, d);
-            }
+            NoFall.check(eng, c);
+            if (!c.spectator) Passable.check(eng, c);
         }
-        NoFall.check(eng, c);
-        if (!c.spectator) Passable.check(eng, c);
+        // A real spectator (games give them flight) is not a cheating target: the movement checks are skipped
+        // entirely so normal spectator flight is not flagged, but the position is still committed below.
 
         // ------------------------------------------------------------------ commit
         if (c.hasPos) {
