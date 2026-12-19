@@ -1,6 +1,7 @@
 package net.openhypixel.core.actest;
 
 import net.openhypixel.core.Core;
+import net.openhypixel.core.gui.ItemBuilder;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
@@ -20,24 +21,24 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
 /**
- * The anticheat test server: a separate, empty world ("ACTest") that is neither a lobby nor a game. Ops (and any
- * player) teleport there with /actest to try to cheat and see the Watchdog catch them, without touching the normal
- * lobbies or games. The anticheat profile applied is the player's own unified setting, so the test shows exactly
- * what the server would catch in a real match.
- * <p>
- * The platform has a bridging area next to it (reset every {@code reset-seconds}), and a few immobile zombies that
- * only knock back (no damage) as targets. The inventory is cleared on arrival; use /i for a preset kit (diamond
- * sword, golden apples, ...) or /give &lt;item&gt; &lt;amount&gt; for any item. /actest leave returns to the main lobby.
+ * The anticheat test server: a separate, empty world ("ACTest") that is neither a lobby nor a game, reached from
+ * the main menu's "Anticheat Test" game. The player's own anticheat profile applies there, so a cheat attempt
+ * shows exactly what the server would catch in a real match. The inventory is cleared on arrival and filled with
+ * a preset test kit; a few immobile zombies stand on the platform permanently (knock-back only, never die) as
+ * targets. Dying respawns on the platform and falling off pulls the player back. Right-clicking the
+ * "Return to Main Lobby" bed leaves the test server. Joining cancels any matchmaking queue so a starting game
+ * can never pull the player out of ACTest.
  */
 public final class ACTestService implements Listener {
     public static final String WORLD_NAME = "ACTest";
@@ -50,38 +51,25 @@ public final class ACTestService implements Listener {
 
     private final Core core;
     private World world;
-    private BukkitTask task;
     private final List<Zombie> zombies = new ArrayList<Zombie>();
 
-    // bridging area (world coords, next to the 21x21 platform), configurable via core.actest
-    private int bx0 = 14, bx1 = 46, bz0 = -8, bz1 = 8, by0 = 64, by1 = 80;
-    private int resetSeconds = 30;
+    /** Platform floor is y=63; falling below this (off the plate) pulls the player back onto it. */
+    private static final int FALL_PULL_Y = 56;
     private int zombieCount = 2;
 
     public ACTestService(Core core) { this.core = core; }
 
-    /** core.actest section. */
+    /** core.actest section (only the zombie count remains; the bridging area was removed). */
     public void configure(ConfigurationSection c) {
         if (c == null) return;
-        bx0 = c.getInt("bridge-x0", bx0); bx1 = c.getInt("bridge-x1", bx1);
-        bz0 = c.getInt("bridge-z0", bz0); bz1 = c.getInt("bridge-z1", bz1);
-        by0 = c.getInt("bridge-y0", by0); by1 = c.getInt("bridge-y1", by1);
-        resetSeconds = Math.max(10, c.getInt("reset-seconds", resetSeconds));
         zombieCount = Math.max(0, Math.min(10, c.getInt("zombies", zombieCount)));
     }
 
     public void start() {
         Bukkit.getPluginManager().registerEvents(this, core.plugin);
-        task = core.plugin.getServer().getScheduler().runTaskTimer(core.plugin, new Runnable() {
-            @Override public void run() {
-                resetBridge();
-                ensureZombies();
-            }
-        }, 20L * resetSeconds, 20L * resetSeconds);
     }
 
     public void stop() {
-        if (task != null) { task.cancel(); task = null; }
         for (Zombie z : new ArrayList<Zombie>(zombies)) {
             if (z != null && z.isValid()) z.remove();
         }
@@ -121,8 +109,7 @@ public final class ACTestService implements Listener {
         w.setGameRuleValue("keepInventory", "true");
         w.setGameRuleValue("doWeatherCycle", "false");
         buildPlatform(w);
-        resetBridge();
-        ensureZombies();
+        placeZombies(w);
         return w;
     }
 
@@ -145,16 +132,22 @@ public final class ACTestService implements Listener {
         w.setSpawnLocation(cx, y + 1, cz);
     }
 
-    /** Teleport a player to the test server, clearing their inventory (independent of lobby/game worlds). */
+    /** Teleport a player to the test server, leaving any waiting/starting match and giving them the test kit. */
     public void send(Player p) {
         World w = world();
         if (w == null) {
             p.sendMessage(ChatColor.RED + "Could not create the " + WORLD_NAME + " world.");
             return;
         }
+        // The test server is a standalone "game": leaving any matchmaking queue so a starting game cannot pull
+        // the player out of ACTest when the match begins.
+        try {
+            net.openhypixel.api.game.Game g = core.games.gameOf(p);
+            if (g != null && g.state() != net.openhypixel.api.game.GameState.ENDING) core.games.leaveGame(p, g);
+        } catch (Throwable ignored) {}
         p.closeInventory();
-        p.getInventory().clear();
-        p.getInventory().setArmorContents(null);
+        kit(p);                                       // clears the inventory, then the preset test kit
+        p.getInventory().setItem(8, returnItem());    // the one way out: right-click the bed
         p.setItemOnCursor(null);
         Location loc = w.getSpawnLocation().add(0.5, 0, 0.5);
         p.teleport(loc);
@@ -164,32 +157,53 @@ public final class ACTestService implements Listener {
         if (!net.openhypixel.core.CoreUtil.isBot(p)) {
             sidebar(p, null, 0);
             core.scoreboards.setTabHeaderFooter(p,
-                    ChatColor.GOLD + ChatColor.BOLD.toString() + "ACTest " + ChatColor.RESET + ChatColor.GRAY + "— 反作弊测试服务器",
-                    ChatColor.GRAY + "试着作弊，看 Watchdog 是否抓住 · " + ChatColor.YELLOW + "/actest leave");
+                    ChatColor.GOLD + ChatColor.BOLD.toString() + "ACTest " + ChatColor.RESET + ChatColor.GRAY + "- anticheat test server",
+                    ChatColor.GRAY + "Try to cheat and watch the Watchdog · " + ChatColor.YELLOW + "right-click the bed to leave");
         }
         p.sendMessage(ChatColor.GOLD + "You are on the " + ChatColor.YELLOW + WORLD_NAME
                 + ChatColor.GOLD + " anticheat test server.");
-        p.sendMessage(ChatColor.GRAY + "Inventory cleared. " + ChatColor.YELLOW + "/i"
-                + ChatColor.GRAY + " gives a preset kit, " + ChatColor.YELLOW + "/give <item> <amount>"
-                + ChatColor.GRAY + " any item. Every Watchdog flag and its violation level is shown to you"
-                + " live. Try to cheat — leave with " + ChatColor.YELLOW + "/actest leave" + ChatColor.GRAY + ".");
+        p.sendMessage(ChatColor.GRAY + "Every Watchdog flag and its violation level is shown to you live."
+                + " Try to cheat! Right-click the " + ChatColor.YELLOW + "Return to Main Lobby"
+                + ChatColor.GRAY + " bed to go back.");
+    }
+
+    /** The one interactive item on the test server: right-click it to return to the main lobby. */
+    private ItemStack returnItem() {
+        return new ItemBuilder(Material.BED)
+                .name(ChatColor.GREEN + "Return to Main Lobby" + ChatColor.GRAY + " (Right Click)")
+                .lore(ChatColor.GRAY + "Leave the test server and go", ChatColor.GRAY + "back to the main lobby.")
+                .hideAll().build();
+    }
+
+    /** Right-clicking the return bed on the test server sends the player back to the main lobby. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteract(org.bukkit.event.player.PlayerInteractEvent e) {
+        Player p = e.getPlayer();
+        if (!isACTest(p.getWorld())) return;
+        org.bukkit.event.block.Action act = e.getAction();
+        if (act != org.bukkit.event.block.Action.RIGHT_CLICK_AIR && act != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+        org.bukkit.inventory.ItemStack item = e.getItem();
+        if (item == null || item.getType() != Material.BED || !item.hasItemMeta()
+                || !item.getItemMeta().hasDisplayName()
+                || item.getItemMeta().getDisplayName() == null
+                || !item.getItemMeta().getDisplayName().contains("Return to Main Lobby")) return;
+        e.setCancelled(true);
+        core.games.sendToLobby(p, null);
     }
 
     /** ACTest sidebar: the test server banner, your anticheat profile and the latest Watchdog flag + VL. */
     private void sidebar(Player p, String check, double vl) {
         java.util.List<String> lines = new java.util.ArrayList<String>();
         lines.add(ChatColor.DARK_GRAY + "--------------");
-        lines.add(ChatColor.GRAY + "反作弊测试服务器");
+        lines.add(ChatColor.GRAY + "Anticheat test server");
         lines.add("");
-        lines.add(ChatColor.GRAY + "当前反作弊: " + ChatColor.WHITE + anticheatMode(p));
-        lines.add(ChatColor.GRAY + "僵尸: " + ChatColor.WHITE + "只击退");
+        lines.add(ChatColor.GRAY + "Profile: " + ChatColor.WHITE + anticheatMode(p));
+        lines.add(ChatColor.GRAY + "Zombies: " + ChatColor.WHITE + "knock-back only");
         lines.add("");
-        lines.add(ChatColor.GRAY + "最新 flag: " + (check == null ? ChatColor.WHITE + "-"
+        lines.add(ChatColor.GRAY + "Last flag: " + (check == null ? ChatColor.WHITE + "-"
                 : ChatColor.RED + check + ChatColor.YELLOW + " vl=" + String.format("%.2f", vl)));
         lines.add("");
-        lines.add(ChatColor.YELLOW + "/i " + ChatColor.GRAY + "预设物品");
-        lines.add(ChatColor.YELLOW + "/give <item> <n> " + ChatColor.GRAY + "任意物品");
-        lines.add(ChatColor.YELLOW + "/actest leave " + ChatColor.GRAY + "返回");
+        lines.add(ChatColor.YELLOW + "Bed " + ChatColor.GRAY + "= leave");
         lines.add(ChatColor.DARK_GRAY + "--------------");
         core.scoreboards.setSidebar(p, ChatColor.GOLD + ChatColor.BOLD.toString() + "ACTest", lines);
     }
@@ -215,71 +229,73 @@ public final class ACTestService implements Listener {
         return "?";
     }
 
-    /** /i: clear the inventory and hand out the preset test kit. */
-    public void giveKit(Player p) {
-        if (!isACTest(p.getWorld())) { p.sendMessage(ChatColor.RED + "Only usable on the " + WORLD_NAME + " test server."); return; }
+    /** Hand out the preset test kit (clears the inventory first). Used on arrival, so no world check here. */
+    private void kit(Player p) {
         p.getInventory().clear();
+        p.getInventory().setArmorContents(null);
         for (int i = 0; i < KIT.length; i++) {
             p.getInventory().setItem(i, new ItemStack(KIT[i], KIT_COUNT[i]));
         }
-        p.sendMessage(ChatColor.GREEN + "Kit given: " + ChatColor.WHITE + "diamond sword, golden apples, bow & arrows,"
-                + " ender pearls, blocks, iron, apples.");
     }
 
-    /** /give <item> <amount>: any item, on the test server only. */
-    public void giveItem(Player p, String name, int amount) {
-        if (!isACTest(p.getWorld())) { p.sendMessage(ChatColor.RED + "Only usable on the " + WORLD_NAME + " test server."); return; }
-        Material m = Material.matchMaterial(name);
-        if (m == null) { p.sendMessage(ChatColor.RED + "Unknown item: " + name); return; }
-        int n = amount <= 0 ? 1 : Math.min(amount, 64 * 9);
-        p.getInventory().addItem(new ItemStack(m, n));
-        p.sendMessage(ChatColor.GREEN + "Gave " + ChatColor.WHITE + n + "x " + m.name().toLowerCase());
+    // ------------------------------------------------------------------ death / respawn
+
+    /** Players on the test server die cleanly: no drops, no message, and a respawn back on the platform. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDeath(PlayerDeathEvent e) {
+        Player p = e.getEntity();
+        if (!isACTest(p.getWorld())) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+        e.setDeathMessage(null);
     }
 
-    /** Rebuild the platform (in case someone broke it). */
+    /** Force a test-server respawn onto the platform so a death never dumps the player into the main world. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onRespawn(PlayerRespawnEvent e) {
+        Player p = e.getPlayer();
+        if (!isACTest(p.getWorld())) return;
+        World w = world();
+        if (w != null) {
+            e.setRespawnLocation(w.getSpawnLocation().add(0.5, 0, 0.5));
+            p.teleport(w.getSpawnLocation().add(0.5, 0, 0.5));
+        }
+    }
+
+    /** Falling off the test platform never kills: pull the player back onto it instead of dropping into the void. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent e) {
+        Player p = e.getPlayer();
+        if (!isACTest(p.getWorld())) return;
+        Location to = e.getTo();
+        if (to == null) return;
+        if (to.getBlockY() < FALL_PULL_Y) {
+            World w = world();
+            if (w != null) p.teleport(w.getSpawnLocation().add(0.5, 0, 0.5));
+        }
+    }
+
+    /** Rebuild the platform and re-place the zombies (in case someone broke them). */
     public void rebuild() {
         World w = world();
-        if (w != null) buildPlatform(w);
-    }
-
-    // ------------------------------------------------------------------ bridging area
-
-    /** Clear every block in the bridging area (the road the player built). Players inside are sent back. */
-    public void resetBridge() {
-        World w = world();
-        if (w == null) return;
-        for (Player p : w.getPlayers()) {
-            if (inBridge(p.getLocation())) p.teleport(w.getSpawnLocation().add(0.5, 0, 0.5));
+        if (w != null) {
+            buildPlatform(w);
+            placeZombies(w);
         }
-        for (int x = bx0; x <= bx1; x++) {
-            for (int y = by0; y <= by1; y++) {
-                for (int z = bz0; z <= bz1; z++) {
-                    Block b = w.getBlockAt(x, y, z);
-                    if (b.getType() != Material.AIR) b.setType(Material.AIR);
-                }
-            }
-        }
-    }
-
-    private boolean inBridge(Location l) {
-        return l.getBlockX() >= bx0 && l.getBlockX() <= bx1
-                && l.getBlockY() >= by0 - 1 && l.getBlockY() <= by1
-                && l.getBlockZ() >= bz0 && l.getBlockZ() <= bz1;
     }
 
     // ------------------------------------------------------------------ zombie targets
 
-    /** Keep the configured number of immobile zombies near the bridging area (knock-back targets only). */
-    private void ensureZombies() {
-        World w = world();
-        if (w == null) return;
-        Iterator<Zombie> it = zombies.iterator();
-        while (it.hasNext()) {
-            if (!it.next().isValid()) it.remove();
+    /** Place the configured number of immobile zombies standing on the platform (knock-back targets only). */
+    private void placeZombies(World w) {
+        for (Zombie z : new ArrayList<Zombie>(zombies)) {
+            if (z != null && z.isValid()) z.remove();
         }
-        while (zombies.size() < zombieCount) {
-            Location base = w.getSpawnLocation();
-            Location loc = new Location(w, base.getX() + 12.0, base.getY(), base.getZ() + (zombies.size() * 4.0 - 2.0));
+        zombies.clear();
+        if (w == null || zombieCount <= 0) return;
+        Location base = w.getSpawnLocation();
+        for (int i = 0; i < zombieCount; i++) {
+            Location loc = new Location(w, base.getX() + 6.0, base.getY(), base.getZ() + (i * 3.0 - 1.5));
             Zombie z = (Zombie) w.spawnEntity(loc, EntityType.ZOMBIE);
             z.setRemoveWhenFarAway(false);
             z.setCanPickupItems(false);
@@ -295,13 +311,17 @@ public final class ACTestService implements Listener {
         }
     }
 
-    /** Zombies on the test server only knock back: they deal no damage. */
+    /** Zombies on the test server only knock back: a zombie never hurts a player and never dies (stays standing). */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent e) {
-        if (!(e.getEntity() instanceof Player)) return;
-        if (!(e.getDamager() instanceof Zombie)) return;
         if (!isACTest(e.getEntity().getWorld())) return;
-        if (e.getDamage() > 0) e.setDamage(0);
+        if (e.getEntity() instanceof Player && e.getDamager() instanceof Zombie) {
+            if (e.getDamage() > 0) e.setDamage(0);      // zombie -> player: knock-back only
+            return;
+        }
+        if (e.getEntity() instanceof Zombie && zombies.contains(e.getEntity())) {
+            if (e.getDamage() > 0) e.setDamage(0);      // player -> zombie: it is a permanent target
+        }
     }
 
     /** Keep test-server zombies from dying to the void after being knocked off (they are meant to stay). */
@@ -312,7 +332,7 @@ public final class ACTestService implements Listener {
         if (e.getCause() == EntityDamageEvent.DamageCause.VOID) {
             e.setCancelled(true);
             Location s = e.getEntity().getWorld().getSpawnLocation();
-            e.getEntity().teleport(new Location(e.getEntity().getWorld(), s.getX() + 12.0, s.getY(), s.getZ()));
+            e.getEntity().teleport(new Location(e.getEntity().getWorld(), s.getX() + 6.0, s.getY(), s.getZ()));
         }
     }
 }

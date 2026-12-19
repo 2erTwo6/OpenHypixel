@@ -43,15 +43,6 @@ commands:
     description: Game leaderboard (Bed Wars / SkyWars) by wins or another stat
     aliases: [leaderboard]
     usage: /lb <bw|sw> [stat]
-  actest:
-    description: Anticheat test server (separate world, try to cheat and see Watchdog catch it)
-    usage: /actest [leave|rebuild]
-  i:
-    description: Preset anticheat test kit (diamond sword, golden apples, ...) on the ACTest server
-    usage: /i
-  give:
-    description: Give yourself an item on the ACTest anticheat test server (overrides vanilla /give there)
-    usage: /give <item> [amount]
 permissions:
   openhypixel.admin:
     description: Admin and video tools

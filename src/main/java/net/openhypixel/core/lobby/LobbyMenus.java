@@ -78,6 +78,12 @@ public final class LobbyMenus {
             @Override public void click(Player pl, ClickType type) { openSettings(pl); }
         });
 
+        m.set(41, gameIcon(new ItemBuilder(Material.IRON_SWORD), "Anticheat Test", "Watchdog Testing",
+                "A separate test platform to try to cheat and watch the Watchdog catch you. Your own profile applies there.",
+                0, true), new Menu.Click() {
+            @Override public void click(Player pl, ClickType type) { pl.closeInventory(); core.atest.send(pl); }
+        });
+
         m.set(49, new ItemBuilder(Material.BOOKSHELF).name(ChatColor.GREEN + "Main Lobby")
                 .lore(ChatColor.GRAY + "Return to the main lobby.", "", CONNECT).build(), new Menu.Click() {
             @Override public void click(Player pl, ClickType type) { pl.closeInventory(); core.lobby.connectFamily(pl, null); }

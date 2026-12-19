@@ -160,10 +160,20 @@ public final class TabListService implements Listener {
         } catch (Throwable ignored) {}
         Set<UUID> present = new HashSet<UUID>();
         for (Player o : Bukkit.getOnlinePlayers()) {
+            boolean visible;
             if (viewerGame != null) {
-                if (!viewerGame.players().contains(o)) continue;   // in a game: only that game's players
-            } else if (!o.getWorld().equals(viewer.getWorld())) {
-                continue;                                          // lobby: only this lobby world's players
+                visible = viewerGame.players().contains(o);        // in a game: only that game's participants
+            } else {
+                visible = o.getWorld().equals(viewer.getWorld());  // lobby / ACTest: only this world's players
+            }
+            if (!visible) {
+                // Honest isolation: vanilla 1.8 sends every online player into every client's tab list. Anyone
+                // outside the viewer's world/game must be removed explicitly, even if we never added them here
+                // (the client ignores a REMOVE for a name it does not show, so this is idempotent and safe).
+                seen.remove(o.getUniqueId());
+                try { send(viewer, new PacketPlayOutPlayerInfo(PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, ep(o))); }
+                catch (Throwable ignored) {}
+                continue;
             }
             present.add(o.getUniqueId());
             String want = isHuman(o) ? "star" : "plain";

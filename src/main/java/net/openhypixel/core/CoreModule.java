@@ -101,10 +101,6 @@ public final class CoreModule implements Module {
         command(plugin, "ping", new net.openhypixel.core.command.PingCommand(core));
         command(plugin, "setping", new net.openhypixel.core.command.PingCommand(core));
         command(plugin, "lb", new net.openhypixel.core.command.LeaderboardCommand(core));
-        net.openhypixel.core.command.ACTestCommand atestCmd = new net.openhypixel.core.command.ACTestCommand(core);
-        command(plugin, "actest", atestCmd);
-        command(plugin, "i", atestCmd);
-        command(plugin, "give", atestCmd);
         AdminCommand admin = new AdminCommand(core);
         PluginCommand h = plugin.getCommand("openhypixel");
         if (h != null) { h.setExecutor(admin); h.setTabCompleter(admin); }
