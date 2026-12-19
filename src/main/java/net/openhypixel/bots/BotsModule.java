@@ -35,7 +35,7 @@ public final class BotsModule implements Module {
         boolean enabled = cfg == null || cfg.getBoolean("enabled", true);
         String nameFormat = cfg == null ? "BOT_%s" : cfg.getString("name-format", "BOT_%s");
         int maxPlayers = cfg == null ? 0 : Math.max(0, cfg.getInt("max-players", 0));
-        double difficulty = cfg == null ? 1.0D : Math.max(0.2D, Math.min(2.0D, cfg.getDouble("difficulty", 1.0D)));
+        double difficulty = cfg == null ? 1.3D : Math.max(0.2D, Math.min(2.0D, cfg.getDouble("difficulty", 1.3D)));
         manager.configure(enabled, nameFormat, maxPlayers, difficulty);
         manager.start();
         OpenHypixel.register(BotService.class, manager);

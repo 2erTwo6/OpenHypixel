@@ -147,8 +147,8 @@ bots:
   only-during-game: false
   name-format: "BOT_%s"
   max-players: 0
-  # Global bot skill multiplier (0.5 easy, 1.0 default, 1.5 sweaty). Ops can change it live with /bot difficulty.
-  difficulty: 1.0
+  # Global bot skill multiplier (0.5 easy, 1.3 default, 1.5 sweaty). Ops can change it live with /bot difficulty.
+  difficulty: 1.3
   cheater-percent: 0
   cheat-types: [KILLAURA, REACH, AUTOCLICKER, FLY, SPEED, SCAFFOLD, VELOCITY, NOFALL, FASTPLACE]
   # Optional skin overrides (defaults: fetch from Mojang, built-in sources).

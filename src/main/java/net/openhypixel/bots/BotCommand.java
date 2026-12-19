@@ -140,7 +140,7 @@ final class BotCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(P + ChatColor.YELLOW + "/" + label + " walk <name> <fwd> <strafe> [sprint] | stop | jump | sneak <name>");
         s.sendMessage(P + ChatColor.YELLOW + "/" + label + " aim|attack <name> <player>");
         s.sendMessage(P + ChatColor.YELLOW + "/" + label + " aimpos <name> <x> <y> <z> | left <name> [hold|cps|click|off] | right <name> [click|hold|off] | slot <name> <0-8>");
-        s.sendMessage(P + ChatColor.YELLOW + "/" + label + " difficulty [0.5-1.5]" + ChatColor.GRAY + " - set bot skill (op; 1.0 default, 1.5 sweaty)");
+        s.sendMessage(P + ChatColor.YELLOW + "/" + label + " difficulty [0.5-1.5]" + ChatColor.GRAY + " - set bot skill (op; 1.3 default, 1.5 sweaty)");
     }
 
     private static String cheatNames() {
