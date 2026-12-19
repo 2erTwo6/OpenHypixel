@@ -333,6 +333,9 @@ public final class AnticheatService {
 
     public boolean inGame(Player p) {
         if (p == null || p.getWorld() == null) return false;
+        // The anticheat test server is a "game" scope too: it must apply the full profile (no lobby/op flight
+        // exemption), exactly like a real match would.
+        if (p.getWorld().getName().equalsIgnoreCase(net.openhypixel.core.actest.ACTestService.WORLD_NAME)) return true;
         GameManager gm = OpenHypixel.find(GameManager.class);
         if (gm == null) return false;
         try {
@@ -340,7 +343,11 @@ public final class AnticheatService {
             // gameOf() iterates a non-concurrent map and can fail (which would silently fall back to the lobby
             // scope and make an in-game /anticheat switch appear to "not work"). The world map is concurrent.
             if (gm instanceof net.openhypixel.core.game.GameManagerImpl) {
-                return ((net.openhypixel.core.game.GameManagerImpl) gm).gameByWorld(p.getWorld()) != null;
+                net.openhypixel.core.game.GameManagerImpl gmi = (net.openhypixel.core.game.GameManagerImpl) gm;
+                if (gmi.gameByWorld(p.getWorld()) != null) return true;
+                // A shared pre-game waiting world is not the game's own world: the viewer is still in the game
+                // scope, so flight (and the rest of the profile) applies there too.
+                return gmi.gameOf(p) != null;
             }
             return gm.gameOf(p) != null;
         } catch (Throwable ignored) {
