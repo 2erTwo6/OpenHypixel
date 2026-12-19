@@ -112,14 +112,24 @@ public final class TabListService implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onWorldChange(final PlayerChangedWorldEvent e) {
-        state.remove(e.getPlayer().getUniqueId());
-        fakeSent.remove(e.getPlayer().getUniqueId());
+        final Player p = e.getPlayer();
+        // Remove any fake tab entries we added in the old world BEFORE dropping tracking: the client keeps them
+        // until we say otherwise, so leaving a lobby (with padding) for a game / ACTest must explicitly clear them.
+        Map<UUID, GameProfile> oldFake = fakeSent.remove(p.getUniqueId());
+        if (oldFake != null && !oldFake.isEmpty()) {
+            for (GameProfile gp : oldFake.values()) {
+                try { sendInfo(p, PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, gp, 0,
+                        net.minecraft.server.v1_8_R3.WorldSettings.EnumGamemode.SURVIVAL, null); }
+                catch (Throwable ignored) {}
+            }
+        }
+        state.remove(p.getUniqueId());
         Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
             @Override public void run() {
-                if (!e.getPlayer().isOnline()) return;
-                syncViewer(e.getPlayer());
+                if (!p.isOnline()) return;
+                syncViewer(p);
                 for (Player v : Bukkit.getOnlinePlayers()) {
-                    if (v != e.getPlayer()) syncViewer(v);
+                    if (v != p) syncViewer(v);
                 }
             }
         }, 3L);
