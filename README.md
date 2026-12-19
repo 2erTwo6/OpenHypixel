@@ -1,4 +1,4 @@
-# OpenHypixel 1.0.0.1.9
+# OpenHypixel 1.0.0.1.10
 
 **English** | [简体中文](README_zh.md)
 
@@ -18,7 +18,7 @@ OpenHypixel is the **best recreation of Hypixel's summer-2020 Bed Wars / SkyWars
 
 | | `discursion/hypixel2020` (upstream) | `848488489-ff/OpenHypixel` (this fork) |
 |---|---|---|
-| **Anticheat** | Fixed to the Hypixel2020 profile, **not configurable**. | **Configurable per player and per scope**: `none`, `vanilla`, `vanilla-edit`, `hypixel2020`, `openhypixel`, `hypixel2026`, `custom`, plus an optional external `nopp` anticheat integration. |
+| **Anticheat** | Fixed to the Hypixel2020 profile, **not configurable**. | **Configurable per player**: one shared default (lobby + every game) with optional per-game overrides — `none`, `vanilla`, `vanilla-edit`, `hypixel2020`, `openhypixel`, `hypixel2026`, `custom`, plus an optional external `nopp` anticheat integration. |
 | **Anticheat test server** | None. | **A main-menu game** — a separate world to try to cheat and see the Watchdog catch it. |
 | **Experience** | Poor: one anticheat, no way to test a profile against a cheater. | **Good**: pick your profile, verify it on the ACTest server, per-player settings that stick. |
 
@@ -49,11 +49,11 @@ The Watchdog module is a full packet-level anticheat written for 1.8.8, with mov
 
 An **optional** external anticheat, [Nopp](https://github.com/848488489-ff/Nopp-AntiCheat), can be integrated per player: `/anticheat nopp` (requires **Nopp 1.0.3+** and packetevents, and it must actually be loaded — the switch is rejected with a download hint otherwise). Nopp is **opt-in** — nobody is scanned by it unless they choose the nopp mode — and it is deliberately **never trusted for the bots' suspicion score** (it is unstable and covers few checks); our own Watchdog is the single source of truth for "is this player cheating".
 
-Every player has their **own** anticheat setting (separate lobby and game scopes), stored in `plugins/OpenHypixel/anticheat-players.yml`. Multiple profiles can be combined. Available profiles:
+Every player has their **own** anticheat setting (ONE setting, shared by the lobby and every game), stored in `plugins/OpenHypixel/anticheat-players.yml`; the server has one shared default (`anticheat.default`) that any single `/play` mode can override (`anticheat.per-game`). Multiple profiles can be combined. Available profiles:
 
 | Profile | Behaviour |
 |---|---|
-| `none` | Does **not** lift the checks: a player who switches to `none` is still checked by every available check and still counted in the bots' suspicion score — `none` is **not a bypass** (turning the anticheat off must not stop detection, or it becomes an exploit). Only flight is left alone (`none` does not forbid flying). |
+| `none` | **Recorded but never punished**: the checks still run and the violation level is still counted (so the bots' suspicion score catches a cheater even on `none`), but the player is never pulled back, kicked or banned — `none` means "don't interfere", not "don't look". Flight is left alone. |
 | `hypixel2020` | 2020 Watchdog profile: every check, the legacy 2020 blind spots, no anti-knockback. |
 | `openhypixel` | Strict 1.8.9-style profile: every check plus anti-knockback (`VelocityCheck`). |
 | `hypixel2026` | Hypixel2026 profile: **every check is on** (the full strict set, like `openhypixel`) plus the rebuilt 2026 hack-client checks — HitBox, BackTrack, multi-target KillAura, GhostHand, Nuker and ChestAura. Flight is blocked and the legacy 2020 blind spots are off. |
@@ -64,7 +64,7 @@ Every player has their **own** anticheat setting (separate lobby and game scopes
 
 The anticheat is built in the spirit of Hypixel's own Watchdog, and the `hypixel2026` profile is an exact rebuild of a 2026 hack client: the client's HitBox (expanded hitbox), BackTrack/FakeLag/LagRange (position rewinding), multi-target KillAura, GhostHand/FreeCam (out-of-reach interaction), Nuker (multi-block mining) and ChestAura (rapid container opening) were reverse-engineered and turned into server-side checks (`FIGHT_HITBOX`, `FIGHT_BACKTRACK`, `FIGHT_MULTITARGET`, `FIGHT_GHOSTHAND`, `BLOCKBREAK_NUKER`, `INVENTORY_CHESTAURA`). Because `hypixel2026` runs **every** check, a cheater using flight, kill aura or any other hack is caught by the same checks as on the strict profiles — the profile is not limited to its six new checks.
 
-Also configurable: server default profiles for lobby and game, `anticheat.require-permission` (whether players need `openhypixel.anticheat` to change their own mode) and `ban-mode: real|none` (enforce bans/kicks or let cheaters keep playing). The lobby and game defaults start out **the same** (`anticheat.lobby` = `anticheat.game`); each player (and the admin defaults) can still be changed per scope afterwards.
+Also configurable: the one shared server default (`anticheat.default`), optional per-game overrides (`anticheat.per-game`, e.g. `bedwars_eight_one: [hypixel2026]`), `anticheat.require-permission` (whether players need `openhypixel.anticheat` to change their own mode) and `ban-mode: real|none` (enforce bans/kicks or let cheaters keep playing). The lobby and every game share the same default unless a per-game override says otherwise.
 
 To make the network feel alive, `watchdog.random-ban-bots` (off by default) has the Watchdog catch one bot every few minutes: a real "[WD] ... was banned" alert, the "A player has been removed from your game." message in its game and the Hypixel ban screen all fire. It never bans a real player.
 
@@ -74,7 +74,7 @@ The **anticheat test server** is a **game in the main menu** ("Anticheat Test"):
 
 Every in-game bot scans for cheaters once a second: it reads the **highest violation level across every available Watchdog check** for each enemy it can actually see (identified, confidence > 0.4, within 40 blocks), and a player at/above **40 VL** is treated as a suspected cheater. Because the score reads *every* check — not a fixed subset — a cheater is caught no matter which anticheat mode they picked; and because `none` / `nopp` are **not** a bypass, even a player who switched to `none` or `nopp` keeps being checked and scored by our own Watchdog (nopp is never trusted for the score).
 
-When a bot sees a suspected cheater it sometimes **calls it out in English** — a random line from a pool of ~29 ("i think someone is hacking", "bro is cheating", "watchdog where", ...), spoken with a 75% chance and a ~10 s cooldown, and 15% of the time it files a `/wdr` report against them. In Bed Wars the same intel makes the bot defend earlier against a high-VL enemy, and it shouts **"defend the bed!"** (in English) when its bed is being broken.
+When a bot sees a suspected cheater it sometimes **calls it out in English** — a random line from a pool of ~29 ("i think someone is hacking", "bro is cheating", "cmon watchdog, he's cheating", ...), spoken with a 50% chance and a ~30 s cooldown; it stops walking for a moment and 40% of the time it **mentions the player by name** (`@name ...`). 15% of the time it files a `/wdr` report against them. A cheater who is clearly off but has **no VL yet** (flying with flight blocked, or a small flag below the threshold) is still called out, in a **new-player voice** ("im kinda new but u definitely hacking", ...) and at a much lower rate. A bot that is dead or spectating **stops talking entirely** (any queued callout is cancelled). In Bed Wars the same intel makes the bot defend earlier against a high-VL enemy, and it shouts **"defend the bed!"** (in English) when its bed is being broken.
 
 ### Store GUI
 
@@ -213,17 +213,18 @@ Personal settings (every player, `openhypixel.anticheat` required only when `ant
 
 | Command | Description |
 |---|---|
-| `/anticheat` | Show the profile(s) active for your current scope |
-| `/anticheat <mode[,mode...]>` | Set your own profile(s) for the scope you are in (lobby or game) |
-| `/anticheat lobby <modes>` / `/anticheat game <modes>` | Set your own lobby / game profile(s) |
-| `/anticheat reset` | Clear your personal setting and fall back to the server default |
+| `/anticheat` | Show the profile(s) active for you right now |
+| `/anticheat <mode[,mode...]>` | Set your own personal setting (one setting, shared by the lobby and every game) |
+| `/anticheat reset` | Clear your personal setting and fall back to the shared/per-game default |
 
 Admin subcommands (OP or `openhypixel.admin`):
 
 | Command | Description |
 |---|---|
-| `/anticheat default <lobby\|game> <modes>` | Change the server default profiles |
-| `/anticheat player <player> <lobby\|game\|auto> <modes\|reset>` | Change another player's personal setting |
+| `/anticheat default <modes>` | Set the shared server default (lobby + every game without an override) |
+| `/anticheat default <gameType> <modes>` | Override the shared default for one `/play` mode only (`bedwars_eight_one`, `solo_normal`, ...) |
+| `/anticheat default reset <gameType>` | Remove a per-game override (back to the shared default) |
+| `/anticheat player <player> <modes\|reset>` | Change another player's personal setting |
 | `/anticheat ban <none\|real>` | Ban enforcement mode |
 | `/anticheat reload` | Reload the anticheat defaults and personal settings from disk |
 
@@ -271,8 +272,9 @@ via:
   enabled: true
 
 anticheat:
-  lobby: [hypixel2020]
-  game: [openhypixel]
+  default: [openhypixel]           # one shared default (lobby + every game); a player has ONE personal setting
+  #per-game:                       # optional: override the shared default for one /play mode only
+  #  bedwars_eight_one: [hypixel2026]
   require-permission: false
   ban-mode: real                  # real | none
 ```
@@ -322,7 +324,7 @@ Runtime data in `run/plugins/OpenHypixel/`:
 - **Gradle build failed:** building needs JDK 17+ and Gradle 9 (`gradle --version`). `start-server` still launches the server on Java 8.
 - **"Server jar not found":** put `paper-1.8.8-445.jar` (or `spigot-1.8.8.jar`) in `run/`.
 - **Can't connect:** use a Minecraft 1.8.9 client and join `localhost` while the server console shows `Done`.
-- **Anticheat kicks you:** check your personal profile with `/anticheat`, or switch to `none` / `vanilla` (which allow flight). Server default profiles are in `config.yml` under `anticheat.lobby` and `anticheat.game`.
+- **Anticheat kicks you:** check your personal profile with `/anticheat`, or switch to `none` / `vanilla` (which allow flight). The server default is in `config.yml` under `anticheat.default`.
 
 ## Credits and license
 

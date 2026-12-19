@@ -1,4 +1,4 @@
-# OpenHypixel 1.0.0.1.9
+# OpenHypixel 1.0.0.1.10
 
 [English](README.md) | **简体中文**
 
@@ -18,7 +18,7 @@ OpenHypixel 是 **Hypixel 2020 夏季版 Bed Wars / SkyWars 的最佳还原**。
 
 | | `discursion/hypixel2020`（上游） | `848488489-ff/OpenHypixel`（本分支） |
 |---|---|---|
-| **反作弊** | 固定为 Hypixel2020 配置，**不可调**。 | **可按玩家与作用域配置**：`none`、`vanilla`、`vanilla-edit`、`hypixel2020`、`openhypixel`、`hypixel2026`、`custom`，以及可选的**外部 nopp 反作弊集成**。 |
+| **反作弊** | 固定为 Hypixel2020 配置，**不可调**。 | **可按玩家配置**：一个共享默认（大厅 + 所有玩法），可选的按玩法覆盖——`none`、`vanilla`、`vanilla-edit`、`hypixel2020`、`openhypixel`、`hypixel2026`、`custom`，以及可选的**外部 nopp 反作弊集成**。 |
 | **反作弊测试服务器** | 无。 | **主菜单里的一个玩法** —— 独立世界，可试着作弊看 Watchdog 是否抓住。 |
 | **体验** | 糟糕：只有一种反作弊，无法测试某个配置对作弊者的效果。 | **很好**：自选配置、在 ACTest 服务器验证、按玩家保存的设置。 |
 
@@ -49,11 +49,11 @@ Watchdog 模块是专为 1.8.8 编写的完整数据包级反作弊，包含移�
 
 可选的**外部反作弊 [Nopp](https://github.com/848488489-ff/Nopp-AntiCheat)** 可以按玩家集成：`/anticheat nopp`（需要 **Nopp 1.0.3+** 与 packetevents，且必须真正加载——否则切换会被拒绝并提示下载地址）。Nopp 是**选择加入（opt-in）**——除非玩家选择了 nopp 模式，否则它不会扫描任何人——并且**从不作为 Bot 怀疑评分的依据**（它不稳定、检查少）；我们自己的 Watchdog 才是「该玩家是否作弊」的唯一判定来源。
 
-每个玩家都有**独立**的反作弊设置（大厅与对局两个作用域互不影响），保存在 `plugins/OpenHypixel/anticheat-players.yml`。多个配置可以组合使用。可用配置如下：
+每个玩家都有**独立**的反作弊设置（**一个设置**，大厅与所有玩法共用），保存在 `plugins/OpenHypixel/anticheat-players.yml`；服务器有一个共享默认（`anticheat.default`），任何单个 `/play` 玩法都可以覆盖它（`anticheat.per-game`）。多个配置可以组合使用。可用配置如下：
 
 | 配置 | 行为 |
 |---|---|
-| `none` | **不会解除检查**：切到 `none` 的玩家仍会被所有可用检查检查、仍计入 Bot 的怀疑评分——`none` **不是豁免**（关闭反作弊不能停止检测，否则就是漏洞）。只有飞行除外（`none` 不禁止飞行）。 |
+| `none` | **只记录、不惩罚**：检查仍会运行、违规等级仍会累计（所以即使切到 `none`，Bot 的怀疑评分也能抓到作弊者），但玩家**永远不会被拉回、踢出或封禁**——`none` 的意思是「不干预」，而不是「不看」。飞行不受影响。 |
 | `hypixel2020` | 2020 年 Watchdog 配置：启用全部检查、保留 2020 年旧版盲区、无反击退检查。 |
 | `openhypixel` | 严格的 1.8.9 风格配置：启用全部检查并包含反击退（`VelocityCheck`）。 |
 | `hypixel2026` | Hypixel2026 配置：**启用全部检查**（完整严格检查集，同 `openhypixel`），并叠加还原的 2026 年作弊客户端检查 —— HitBox、BackTrack、多目标 KillAura、GhostHand、Nuker 与 ChestAura。禁止飞行，无 2020 旧版盲区。 |
@@ -64,7 +64,7 @@ Watchdog 模块是专为 1.8.8 编写的完整数据包级反作弊，包含移�
 
 反作弊遵循 Hypixel 自家 Watchdog 的设计，`hypixel2026` 配置是对一个 2026 年作弊客户端的精确还原：客户端的 HitBox（扩大碰撞箱）、BackTrack/FakeLag/LagRange（位置回退）、多目标 KillAura、GhostHand/FreeCam（超距交互）、Nuker（多方向挖掘）与 ChestAura（快速开箱）行为被逆向分析后转写为服务端检查（`FIGHT_HITBOX`、`FIGHT_BACKTRACK`、`FIGHT_MULTITARGET`、`FIGHT_GHOSTHAND`、`BLOCKBREAK_NUKER`、`INVENTORY_CHESTAURA`）。由于 `hypixel2026` 运行**所有**检查，使用飞行、杀戮光环或任何其他作弊方式的作弊者都会被与严格配置相同的检查抓住——该配置并不局限于这六个新检查。
 
-其他可配置项：大厅与对局的默认配置、`anticheat.require-permission`（玩家更改自己的模式是否需要 `openhypixel.anticheat` 权限）、`ban-mode: real|none`（是否执行封禁/踢出，或允许作弊者继续游玩）。大厅与对局的默认**相同**（`anticheat.lobby` = `anticheat.game`）；之后每个玩家（以及管理员默认值）仍可按作用域分别修改。
+其他可配置项：一个共享服务器默认（`anticheat.default`）、可选的按玩法覆盖（`anticheat.per-game`，例如 `bedwars_eight_one: [hypixel2026]`）、`anticheat.require-permission`（玩家更改自己的模式是否需要 `openhypixel.anticheat` 权限）、`ban-mode: real|none`（是否执行封禁/踢出，或允许作弊者继续游玩）。大厅与所有玩法共用同一个默认，除非某个玩法有覆盖。
 
 为了让网络更有真实感，`watchdog.random-ban-bots`（默认关闭）会让 Watchdog 每隔几分钟「抓住」一个 Bot 并封禁：会触发真实的「[WD] ... 已被封禁」公告、其所在对局的「一名玩家已被移出对局」提示和 Hypixel 封禁界面。它永远不会封禁真人玩家。
 
@@ -209,17 +209,18 @@ OpenHypixel 可以完全独立运行。如果你自行安装 **ViaVersion**，Op
 
 | 命令 | 说明 |
 |---|---|
-| `/anticheat` | 显示当前作用域生效的配置 |
-| `/anticheat <mode[,mode...]>` | 为自己当前所在作用域（大厅或对局）设置配置 |
-| `/anticheat lobby <modes>` / `/anticheat game <modes>` | 分别设置自己的大厅 / 对局配置 |
-| `/anticheat reset` | 清除个人设置，恢复使用服务器默认值 |
+| `/anticheat` | 显示当前对你生效的配置 |
+| `/anticheat <mode[,mode...]>` | 设置你自己的个人配置（一个设置，大厅与所有玩法共用） |
+| `/anticheat reset` | 清除个人设置，恢复使用共享/玩法默认值 |
 
 管理员子命令（需要 OP 或 `openhypixel.admin`）：
 
 | 命令 | 说明 |
 |---|---|
-| `/anticheat default <lobby\|game> <modes>` | 修改服务器默认配置 |
-| `/anticheat player <player> <lobby\|game\|auto> <modes\|reset>` | 修改其他玩家的个人设置 |
+| `/anticheat default <modes>` | 设置共享服务器默认（大厅 + 无覆盖的所有玩法） |
+| `/anticheat default <gameType> <modes>` | 仅对某个 `/play` 玩法覆盖共享默认（`bedwars_eight_one`、`solo_normal`……） |
+| `/anticheat default reset <gameType>` | 移除某个玩法的覆盖（回到共享默认） |
+| `/anticheat player <player> <modes\|reset>` | 修改其他玩家的个人设置 |
 | `/anticheat ban <none\|real>` | 封禁执行模式 |
 | `/anticheat reload` | 从磁盘重新加载反作弊默认值与个人设置 |
 
@@ -267,8 +268,9 @@ via:
   enabled: true
 
 anticheat:
-  lobby: [hypixel2020]
-  game: [openhypixel]
+  default: [openhypixel]           # 一个共享默认（大厅 + 所有玩法）；每个玩家只有 ONE 个个人设置
+  #per-game:                       # 可选：仅对某个 /play 玩法覆盖共享默认
+  #  bedwars_eight_one: [hypixel2026]
   require-permission: false
   ban-mode: real                  # real | none
 ```
@@ -318,7 +320,7 @@ branding:
 - **Gradle 构建失败：** 构建需要 JDK 17+ 和 Gradle 9（`gradle --version`）。启动服务器仍然使用 Java 8。
 - **提示 “Server jar not found”：** 请把 `paper-1.8.8-445.jar`（或 `spigot-1.8.8.jar`）放入 `run/`。
 - **无法连接：** 请使用 Minecraft 1.8.9 客户端，并等待控制台出现 `Done` 后加入 `localhost`。
-- **被反作弊踢出：** 用 `/anticheat` 查看自己的配置，或切换到允许飞行的 `none` / `vanilla`。服务器默认配置位于 `config.yml` 的 `anticheat.lobby` 与 `anticheat.game`。
+- **被反作弊踢出：** 用 `/anticheat` 查看自己的配置，或切换到允许飞行的 `none` / `vanilla`。服务器默认配置位于 `config.yml` 的 `anticheat.default`。
 
 ## 致谢与许可
 

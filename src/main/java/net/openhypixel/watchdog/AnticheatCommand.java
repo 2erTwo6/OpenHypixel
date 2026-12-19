@@ -1,5 +1,6 @@
 package net.openhypixel.watchdog;
 
+import net.openhypixel.api.game.GameType;
 import net.openhypixel.watchdog.AnticheatService.Mode;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -14,18 +15,19 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * /anticheat: per-player anticheat mode switching (independent setting per player), server defaults, ban
- * mode and reload. Admins can change defaults/ban/reload and other players' modes.
- * Whether players need a permission to change their own mode is controlled by anticheat.require-permission.
+ * /anticheat: one shared server default (optionally overridden per game type), one personal setting per player,
+ * ban mode and reload. Admins can change the shared/per-game defaults, ban/reload and other players' settings.
+ * Whether players need a permission to change their own setting is controlled by anticheat.require-permission.
  */
 public final class AnticheatCommand implements CommandExecutor, TabCompleter {
     private static final String P = ChatColor.AQUA + "[AC] " + ChatColor.GRAY;
     private static final List<String> MODES = Arrays.asList(
             "none", "hypixel2020", "openhypixel", "hypixel2026", "vanilla", "vanilla-edit", "custom", "nopp");
     private static final List<String> SUBS = Arrays.asList(
-            "status", "list", "reset", "lobby", "game", "default", "player", "ban", "reload");
+            "status", "list", "reset", "default", "game", "player", "ban", "reload");
 
     private final AnticheatService ac;
 
@@ -42,8 +44,7 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
         if (sub.equals("reload")) {
             if (!requireAdmin(sender)) return true;
             ac.load();
-            sender.sendMessage(P + "Anticheat config reloaded. Default lobby: " + ChatColor.WHITE + ac.modeList(false)
-                    + ChatColor.GRAY + " | Default game: " + ChatColor.WHITE + ac.modeList(true));
+            sender.sendMessage(P + "Anticheat config reloaded. Default: " + ChatColor.WHITE + ac.modeList());
             return true;
         }
         if (sub.equals("ban")) {
@@ -63,96 +64,82 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
             ac.save();
             return true;
         }
-        if (sub.equals("default")) {
+        if (sub.equals("default") || sub.equals("game")) {
+            // /anticheat default <modes>            -> set the shared server default
+            // /anticheat default <gameType> <modes> -> set a per-game default (overrides the shared one)
+            // /anticheat default reset <gameType>   -> remove a per-game override (back to the shared default)
             if (!requireAdmin(sender)) return true;
-            if (args.length < 3) {
-                sender.sendMessage(P + "Default lobby: " + ChatColor.WHITE + ac.modeList(false));
-                sender.sendMessage(P + "Default game: " + ChatColor.WHITE + ac.modeList(true));
-                sender.sendMessage(P + "Usage: /anticheat default <lobby|game> <modes>");
+            if (args.length < 2) {
+                sender.sendMessage(P + "Shared default: " + ChatColor.WHITE + ac.modeList());
+                sender.sendMessage(P + "Usage: /anticheat default <modes> | default <gameType> <modes> | default reset <gameType>");
                 return true;
             }
-            int sc = scopeOf(args[1]);
-            if (sc < 0) { sender.sendMessage(P + "Usage: /anticheat default <lobby|game> <modes>"); return true; }
-            boolean gameScope = sc == 1;
+            if (args[1].equalsIgnoreCase("reset")) {
+                GameType g = args.length >= 3 ? GameType.byId(args[2]) : null;
+                if (g == null) { sender.sendMessage(P + ChatColor.RED + "Unknown game type. Types: " + gameTypes()); return true; }
+                boolean removed = ac.resetDefaultGame(g);
+                ac.save();
+                sender.sendMessage(P + (removed ? "Per-game default removed for " + g.id() + " (back to shared default)."
+                        : "No per-game default was set for " + g.id() + "."));
+                return true;
+            }
+            GameType g = GameType.byId(args[1]);
+            if (g == null) {
+                // no game type: /anticheat default <modes> (shared default)
+                EnumSet<Mode> modes = parseModes(sender, join(args, 1));
+                if (modes == null) return true;
+                ac.setDefaultModes(modes);
+                ac.save();
+                sender.sendMessage(P + "Shared default set to " + ChatColor.GREEN + ac.modeList());
+                return true;
+            }
+            if (args.length < 3) { sender.sendMessage(P + "Usage: /anticheat default <gameType> <modes>"); return true; }
             EnumSet<Mode> modes = parseModes(sender, join(args, 2));
             if (modes == null) return true;
-            ac.setDefaultModes(gameScope, modes);
+            ac.setDefaultModes(g, modes);
             ac.save();
-            sender.sendMessage(P + "Default " + (gameScope ? "game" : "lobby") + " mode set to " + ChatColor.GREEN + ac.modeList(gameScope));
+            sender.sendMessage(P + "Default for " + g.id() + " set to " + ChatColor.GREEN + join(modes));
             return true;
         }
         if (sub.equals("player")) {
             if (!requireAdmin(sender)) return true;
-            if (args.length < 4) {
-                sender.sendMessage(P + "Usage: /anticheat player <player> <lobby|game|auto> <modes|reset>");
+            if (args.length < 3) {
+                sender.sendMessage(P + "Usage: /anticheat player <player> <modes|reset>");
                 return true;
             }
             Player target = Bukkit.getPlayerExact(args[1]);
             if (target == null) { sender.sendMessage(P + ChatColor.RED + "Player not found: " + args[1]); return true; }
-            String sc = args[2].toLowerCase(Locale.ROOT);
-            boolean auto = sc.equals("auto") || sc.equals("current");
-            int scv = auto ? 0 : scopeOf(sc);
-            if (!auto && scv < 0) { sender.sendMessage(P + "Usage: /anticheat player <player> <lobby|game|auto> <modes|reset>"); return true; }
-            boolean gameScope = auto ? ac.inGame(target) : scv == 1;
-            String rest = join(args, 3);
+            String rest = join(args, 2);
             if (rest.equalsIgnoreCase("reset")) {
-                if (auto) ac.resetPlayer(target); else ac.resetPlayerScope(target, gameScope);
-                sender.sendMessage(P + target.getName() + "'s " + (auto ? "" : (gameScope ? "game " : "lobby ")) + "anticheat reset to default.");
+                ac.resetPlayer(target);
+                sender.sendMessage(P + target.getName() + "'s personal anticheat setting reset to default.");
                 return true;
             }
             EnumSet<Mode> modes = parseModes(sender, rest);
             if (modes == null) return true;
-            ac.setPlayerModes(target, gameScope, modes);
-            sender.sendMessage(P + target.getName() + "'s " + (gameScope ? "game" : "lobby") + " mode set to " + ChatColor.GREEN + ac.modeList(target, gameScope));
+            ac.setPlayerModes(target, modes);
+            sender.sendMessage(P + target.getName() + "'s personal setting set to " + ChatColor.GREEN + join(modes));
             return true;
         }
         if (sub.equals("reset")) {
-            if (!(sender instanceof Player)) { sender.sendMessage(P + ChatColor.RED + "Players only. Use /anticheat default <lobby|game> <modes> for server defaults."); return true; }
+            if (!(sender instanceof Player)) { sender.sendMessage(P + ChatColor.RED + "Players only. Use /anticheat default <modes> for the server default."); return true; }
             if (!requireSwitch(sender)) return true;
             Player p = (Player) sender;
             ac.resetPlayer(p);
-            sender.sendMessage(P + "Your personal anticheat setting was reset. Now using default: " + ChatColor.GREEN + ac.effectiveModeList(p));
-            return true;
-        }
-        if (sub.equals("lobby") || sub.equals("game")) {
-            boolean gameScope = sub.equals("game");
-            if (args.length < 2) {
-                if (sender instanceof Player) {
-                    Player p = (Player) sender;
-                    sender.sendMessage(P + "Your " + sub + " mode: " + ChatColor.WHITE + ac.modeList(p, gameScope)
-                            + ChatColor.GRAY + (ac.hasOverride(p, gameScope) ? " (personal)" : " (default)"));
-                } else {
-                    sender.sendMessage(P + "Default " + sub + " mode: " + ChatColor.WHITE + ac.modeList(gameScope));
-                }
-                return true;
-            }
-            if (!(sender instanceof Player)) { sender.sendMessage(P + ChatColor.RED + "Console: use /anticheat default " + sub + " <modes>"); return true; }
-            if (!requireSwitch(sender)) return true;
-            Player p = (Player) sender;
-            String rest = join(args, 1);
-            if (rest.equalsIgnoreCase("reset")) {
-                ac.resetPlayerScope(p, gameScope);
-                sender.sendMessage(P + "Your " + sub + " anticheat setting was reset to default: " + ChatColor.GREEN + ac.modeList(p, gameScope));
-                return true;
-            }
-            EnumSet<Mode> modes = parseModes(sender, rest);
-            if (modes == null) return true;
-            ac.setPlayerModes(p, gameScope, modes);
-            sender.sendMessage(P + "Your " + sub + " anticheat mode set to " + ChatColor.GREEN + ac.modeList(p, gameScope));
+            sender.sendMessage(P + "Your personal anticheat setting was reset. Now using: " + ChatColor.GREEN + ac.effectiveModeList(p));
             return true;
         }
         if (!(sender instanceof Player)) {
-            sender.sendMessage(P + ChatColor.RED + "Console: /anticheat default <lobby|game> <modes> | player <player> ... | ban | health | reload");
+            sender.sendMessage(P + ChatColor.RED + "Console: /anticheat default [gameType] <modes> | player <player> ... | ban | reload");
             return true;
         }
         if (!requireSwitch(sender)) return true;
         Player p = (Player) sender;
-        boolean gameScope = ac.inGame(p);
         EnumSet<Mode> modes = parseModes(sender, join(args, 0));
         if (modes == null) return true;
-        ac.setPlayerModes(p, gameScope, modes);
-        sender.sendMessage(P + "Your " + (gameScope ? "game" : "lobby") + " anticheat mode set to " + ChatColor.GREEN + ac.modeList(p, gameScope)
-                + ChatColor.GRAY + " (personal setting).");
+        ac.setPlayerModes(p, modes);
+        sender.sendMessage(P + "Your personal anticheat mode set to " + ChatColor.GREEN + join(modes)
+                + ChatColor.GRAY + " (personal setting; shared/per-game defaults still apply to others).");
         return true;
     }
 
@@ -167,13 +154,6 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(P + ChatColor.RED + "You do not have permission to change your anticheat mode (requires "
                 + AnticheatService.SWITCH_PERMISSION + " or anticheat.require-permission: false).");
         return false;
-    }
-
-    /** 1 = game, 0 = lobby, -1 = invalid. */
-    private static int scopeOf(String s) {
-        if (s.equalsIgnoreCase("game") || s.equalsIgnoreCase("in-game")) return 1;
-        if (s.equalsIgnoreCase("lobby")) return 0;
-        return -1;
     }
 
     /** Parse a comma/plus/space separated mode list. Returns null after reporting an error. */
@@ -204,37 +184,69 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
         return modes;
     }
 
+    private static String join(EnumSet<Mode> modes) {
+        StringBuilder sb = new StringBuilder();
+        for (Mode m : modes) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(m.id());
+        }
+        return sb.toString();
+    }
+
+    private static String gameTypes() {
+        StringBuilder sb = new StringBuilder();
+        for (GameType g : GameType.values()) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(g.id());
+        }
+        return sb.toString();
+    }
+
     private void status(CommandSender s) {
         s.sendMessage(ChatColor.GOLD + "Anticheat status:");
-        s.sendMessage(P + "Default lobby: " + ChatColor.WHITE + ac.modeList(false)
-                + ChatColor.GRAY + " | Default game: " + ChatColor.WHITE + ac.modeList(true)
-                + ChatColor.GRAY + " (the defaults start out the same)");
+        s.sendMessage(P + "Shared default: " + ChatColor.WHITE + ac.modeList());
+        Map<String, EnumSet<Mode>> pg = ac.perGameDefaults();
+        if (pg.isEmpty()) {
+            s.sendMessage(P + ChatColor.GRAY + "Per-game defaults: none (every mode uses the shared default).");
+        } else {
+            s.sendMessage(P + "Per-game defaults: " + ChatColor.WHITE + join(pg));
+        }
         s.sendMessage(P + "Setting permission: " + (ac.requirePermission()
                 ? ChatColor.YELLOW + "required (" + AnticheatService.SWITCH_PERMISSION + ")"
                 : ChatColor.GREEN + "open (any player can change their own mode)"));
         s.sendMessage(P + "Ban mode: " + (ac.banReal() ? ChatColor.GREEN + "real" : ChatColor.YELLOW + "none"));
         if (s instanceof Player) {
             Player p = (Player) s;
-            s.sendMessage(P + "You (" + (ac.inGame(p) ? "game" : "lobby") + "): " + ChatColor.WHITE + ac.effectiveModeList(p)
-                    + ChatColor.GRAY + (ac.hasOverride(p, ac.inGame(p)) ? " (personal)" : " (default)"));
+            GameType gt = ac.currentGameType(p);
+            s.sendMessage(P + "You (" + (gt != null ? gt.id() : "not in a game") + "): " + ChatColor.WHITE + ac.effectiveModeList(p)
+                    + ChatColor.GRAY + (ac.hasOverride(p) ? " (personal)" : " (default)"));
         }
-        s.sendMessage(ChatColor.GRAY + "/anticheat <modes> | lobby <modes|reset> | game <modes|reset> | reset | status");
+        s.sendMessage(ChatColor.GRAY + "/anticheat <modes> | reset | status");
         if (ac.isAdmin(s)) {
-            s.sendMessage(ChatColor.GRAY + "/anticheat default <lobby|game> <modes> | player <player> <lobby|game|auto> <modes|reset>");
-            s.sendMessage(ChatColor.GRAY + "/anticheat ban <none|real> | reload");
+            s.sendMessage(ChatColor.GRAY + "/anticheat default <modes> | default <gameType> <modes> | default reset <gameType>");
+            s.sendMessage(ChatColor.GRAY + "/anticheat player <player> <modes|reset> | ban <none|real> | reload");
         }
+    }
+
+    private static String join(Map<String, EnumSet<Mode>> pg) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, EnumSet<Mode>> e : pg.entrySet()) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(e.getKey()).append("=").append(join(e.getValue()));
+        }
+        return sb.toString();
     }
 
     private void list(CommandSender s) {
         s.sendMessage(ChatColor.GOLD + "Anticheat modes (combine with , or +):");
-        s.sendMessage(P + "none" + ChatColor.DARK_GRAY + " - no checks");
+        s.sendMessage(P + "none" + ChatColor.DARK_GRAY + " - no physical punishment (recorded; a player on 'none' is still checked, never pulled back/kicked)");
         s.sendMessage(P + "hypixel2020" + ChatColor.DARK_GRAY + " - 2020 Watchdog profile (all checks, legacy gaps, no anti-knockback)");
         s.sendMessage(P + "openhypixel" + ChatColor.DARK_GRAY + " - strict profile (all checks incl. anti-knockback / Velocity)");
         s.sendMessage(P + "hypixel2026" + ChatColor.DARK_GRAY + " - Hypixel2026 profile: rebuilt from a 2026 hack client (HitBox, BackTrack, multi-target KillAura, GhostHand, Nuker, ChestAura)");
         s.sendMessage(P + "vanilla" + ChatColor.DARK_GRAY + " - vanilla checks only (flight, creative fly, no fall); flight allowed");
         s.sendMessage(P + "vanilla-edit" + ChatColor.DARK_GRAY + " - vanilla checks, flight blocked (same flight handling as Hypixel2020)");
         s.sendMessage(P + "custom" + ChatColor.DARK_GRAY + " - check list from anticheat.custom.checks");
-        s.sendMessage(P + "nopp" + ChatColor.DARK_GRAY + " - external nopp anticheat (opt-in; the plugin's own checks are skipped, nopp scans the player; needs Nopp 1.0.3+)");
+        s.sendMessage(P + "nopp" + ChatColor.DARK_GRAY + " - external nopp anticheat (opt-in; our checks still run and stay the suspicion score basis; needs Nopp 1.0.3+)");
     }
 
     private static String join(String[] a, int from) {
@@ -253,20 +265,34 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
             List<String> opts = new ArrayList<String>(SUBS);
             opts.addAll(MODES);
             for (String o : opts) if (o.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(o);
-        } else if (args.length == 2 && (args[0].equalsIgnoreCase("ban"))) {
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("ban")) {
             for (String x : Arrays.asList("none", "real")) if (x.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(x);
-        } else if (args.length == 2 && args[0].equalsIgnoreCase("default")) {
-            for (String x : Arrays.asList("lobby", "game")) if (x.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(x);
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("default") || args[0].equalsIgnoreCase("game"))) {
+            for (String x : gameTypeIds()) if (x.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(x);
+            for (String x : MODES) if (x.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(x);
+            if ("reset".startsWith(args[1].toLowerCase(Locale.ROOT))) out.add("reset");
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("default")) {
+            for (String x : MODES) if (x.startsWith(args[2].toLowerCase(Locale.ROOT))) out.add(x);
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("game")) {
+            for (String x : gameTypeIds()) if (x.startsWith(args[2].toLowerCase(Locale.ROOT))) out.add(x);
+            for (String x : MODES) if (x.startsWith(args[2].toLowerCase(Locale.ROOT))) out.add(x);
+            if ("reset".startsWith(args[2].toLowerCase(Locale.ROOT))) out.add("reset");
         } else if (args.length == 2 && args[0].equalsIgnoreCase("player")) {
             for (Player p : Bukkit.getOnlinePlayers()) if (p.getName().toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(p.getName());
-        } else if (args.length == 3 && args[0].equalsIgnoreCase("player")) {
-            for (String x : Arrays.asList("lobby", "game", "auto", "reset")) if (x.startsWith(args[2].toLowerCase(Locale.ROOT))) out.add(x);
-        } else if ((args.length == 2 && (args[0].equalsIgnoreCase("lobby") || args[0].equalsIgnoreCase("game")))
-                || args.length > 2) {
+        } else if (args.length >= 3 && args[0].equalsIgnoreCase("player")) {
             List<String> opts = new ArrayList<String>(MODES);
             opts.add("reset");
             for (String o : opts) if (o.startsWith(args[args.length - 1].toLowerCase(Locale.ROOT))) out.add(o);
+        } else {
+            List<String> opts = new ArrayList<String>(MODES);
+            for (String o : opts) if (o.startsWith(args[args.length - 1].toLowerCase(Locale.ROOT))) out.add(o);
         }
+        return out;
+    }
+
+    private static List<String> gameTypeIds() {
+        List<String> out = new ArrayList<String>();
+        for (GameType g : GameType.values()) out.add(g.id());
         return out;
     }
 }

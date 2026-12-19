@@ -3,6 +3,7 @@ package net.openhypixel.watchdog;
 import net.openhypixel.api.OpenHypixel;
 import net.openhypixel.api.game.Game;
 import net.openhypixel.api.game.GameManager;
+import net.openhypixel.api.game.GameType;
 import net.openhypixel.api.watchdog.CheckType;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -14,6 +15,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -23,9 +25,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Anticheat mode manager.
- * Built-in profiles: none, hypixel2020, openhypixel, vanilla, vanilla-edit, custom.
- * Every player has their own independent setting (lobby and game scope, stored in anticheat-players.yml); players
- * without a personal setting use the configured defaults. Multiple modes can be combined for one scope.
+ * Built-in profiles: none, hypixel2020, openhypixel, hypixel2026, vanilla, vanilla-edit, custom, nopp.
+ * There is ONE shared default profile set (no more separate lobby/game scopes); a server-wide default can be
+ * overridden per game type (each /play mode, e.g. bedwars_eight_one or solo_normal). Every player has one personal
+ * setting of their own (stored in anticheat-players.yml); players without a personal setting use the shared default
+ * (or the per-game override of the mode they are currently in). Multiple modes can be combined.
  */
 public final class AnticheatService {
     public enum Mode {
@@ -70,12 +74,12 @@ public final class AnticheatService {
 
     private final JavaPlugin plugin;
     private final File playersFile;
-    /** Default (server-wide) profiles used by players without a personal setting. */
-    private volatile EnumSet<Mode> defaultLobbyModes;
-    private volatile EnumSet<Mode> defaultGameModes;
-    /** Per-player independent overrides. */
-    private final Map<UUID, EnumSet<Mode>> playerLobby = new ConcurrentHashMap<UUID, EnumSet<Mode>>();
-    private final Map<UUID, EnumSet<Mode>> playerGame = new ConcurrentHashMap<UUID, EnumSet<Mode>>();
+    /** Shared server-wide default profiles, used by players without a personal setting (and no per-game override). */
+    private volatile EnumSet<Mode> defaultModes;
+    /** Per-game overrides (GameType.id() -> profiles); empty = use the shared default for that game. */
+    private final Map<String, EnumSet<Mode>> defaultByGame = new ConcurrentHashMap<String, EnumSet<Mode>>();
+    /** Per-player personal overrides: ONE setting per player (no lobby/game split). */
+    private final Map<UUID, EnumSet<Mode>> playerModes = new ConcurrentHashMap<UUID, EnumSet<Mode>>();
     private volatile boolean requirePermission;
     private volatile boolean banReal;
     private volatile EnumSet<CheckType> customChecks = EnumSet.noneOf(CheckType.class);
@@ -84,9 +88,7 @@ public final class AnticheatService {
     public AnticheatService(JavaPlugin plugin) {
         this.plugin = plugin;
         this.playersFile = new File(plugin.getDataFolder(), "anticheat-players.yml");
-        // Defaults are the same for the lobby and every game; they can still be changed per scope later.
-        this.defaultLobbyModes = EnumSet.of(Mode.OPENHYPIXEL);
-        this.defaultGameModes = EnumSet.of(Mode.OPENHYPIXEL);
+        this.defaultModes = EnumSet.of(Mode.OPENHYPIXEL);
         this.requirePermission = false;
         this.banReal = true;
         load();
@@ -98,11 +100,24 @@ public final class AnticheatService {
         ConfigurationSection s = plugin.getConfig().getConfigurationSection("anticheat");
         if (s != null) {
             this.requirePermission = s.getBoolean("require-permission", requirePermission);
-            EnumSet<Mode> lm = parseModes(s.getStringList("lobby"), defaultLobbyModes);
-            EnumSet<Mode> gm = parseModes(s.getStringList("game"), defaultGameModes);
-            this.defaultLobbyModes = sanitize(lm);
-            // The lobby and the games start with the same default; an explicit `anticheat.game` overrides it.
-            this.defaultGameModes = sanitize(gm);
+            // One shared default. New key: anticheat.default. Legacy files: anticheat.game, then anticheat.lobby.
+            if (s.isList("default")) {
+                this.defaultModes = sanitize(parseModes(s.getStringList("default"), defaultModes));
+            } else if (s.isList("game")) {
+                this.defaultModes = sanitize(parseModes(s.getStringList("game"), defaultModes));
+            } else if (s.isList("lobby")) {
+                this.defaultModes = sanitize(parseModes(s.getStringList("lobby"), defaultModes));
+            }
+            // Per-game overrides: anticheat.per-game.<gameId> = [modes].
+            ConfigurationSection pg = s.getConfigurationSection("per-game");
+            if (pg != null) {
+                defaultByGame.clear();
+                for (String key : pg.getKeys(false)) {
+                    if (!pg.isList(key)) continue;
+                    EnumSet<Mode> m = parseModes(pg.getStringList(key), null);
+                    if (m != null && !m.isEmpty()) defaultByGame.put(key.toLowerCase(Locale.ROOT), sanitize(m));
+                }
+            }
             String bm = s.getString("ban-mode", banReal ? "real" : "none");
             this.banReal = !("none".equalsIgnoreCase(bm) || "off".equalsIgnoreCase(bm) || "false".equalsIgnoreCase(bm));
             ConfigurationSection c = s.getConfigurationSection("custom");
@@ -162,8 +177,12 @@ public final class AnticheatService {
     }
 
     public boolean save() {
-        plugin.getConfig().set("anticheat.lobby", modeIds(defaultLobbyModes));
-        plugin.getConfig().set("anticheat.game", modeIds(defaultGameModes));
+        plugin.getConfig().set("anticheat.default", modeIds(defaultModes));
+        plugin.getConfig().set("anticheat.per-game", null);
+        ConfigurationSection pg = plugin.getConfig().createSection("anticheat.per-game");
+        for (Map.Entry<String, EnumSet<Mode>> e : defaultByGame.entrySet()) {
+            pg.set(e.getKey(), modeIds(e.getValue()));
+        }
         plugin.getConfig().set("anticheat.require-permission", requirePermission);
         plugin.getConfig().set("anticheat.ban-mode", banReal ? "real" : "none");
         try { plugin.saveConfig(); } catch (Throwable ignored) { return false; }
@@ -179,8 +198,7 @@ public final class AnticheatService {
     // ------------------------------------------------------------------ per-player persistence
 
     private void loadPlayers() {
-        playerLobby.clear();
-        playerGame.clear();
+        playerModes.clear();
         if (!playersFile.exists()) return;
         try {
             YamlConfiguration y = YamlConfiguration.loadConfiguration(playersFile);
@@ -189,20 +207,15 @@ public final class AnticheatService {
             for (String key : ps.getKeys(false)) {
                 UUID id;
                 try { id = UUID.fromString(key); } catch (Throwable t) { continue; }
-                List<String> rawLobby = ps.isList(key + ".lobby") ? ps.getStringList(key + ".lobby") : null;
-                if (rawLobby != null && !rawLobby.isEmpty()) {
-                    EnumSet<Mode> m = parseModes(rawLobby, null);
-                    boolean explicitNone = m.contains(Mode.NONE);
-                    EnumSet<Mode> s = sanitize(m);
-                    if (explicitNone || !(s.size() == 1 && s.contains(Mode.NONE))) playerLobby.put(id, s);
-                }
-                List<String> rawGame = ps.isList(key + ".game") ? ps.getStringList(key + ".game") : null;
-                if (rawGame != null && !rawGame.isEmpty()) {
-                    EnumSet<Mode> m = parseModes(rawGame, null);
-                    boolean explicitNone = m.contains(Mode.NONE);
-                    EnumSet<Mode> s = sanitize(m);
-                    if (explicitNone || !(s.size() == 1 && s.contains(Mode.NONE))) playerGame.put(id, s);
-                }
+                List<String> raw = ps.isList(key + ".modes") ? ps.getStringList(key + ".modes") : null;
+                // legacy files stored .lobby / .game separately; the game setting wins (it is the one that mattered)
+                if ((raw == null || raw.isEmpty()) && ps.isList(key + ".game")) raw = ps.getStringList(key + ".game");
+                if ((raw == null || raw.isEmpty()) && ps.isList(key + ".lobby")) raw = ps.getStringList(key + ".lobby");
+                if (raw == null || raw.isEmpty()) continue;
+                EnumSet<Mode> m = parseModes(raw, null);
+                boolean explicitNone = m.contains(Mode.NONE);
+                EnumSet<Mode> s = sanitize(m);
+                if (explicitNone || !(s.size() == 1 && s.contains(Mode.NONE))) playerModes.put(id, s);
             }
         } catch (Throwable t) {
             plugin.getLogger().warning("[anticheat] Failed to read anticheat-players.yml: " + t.getMessage());
@@ -214,16 +227,10 @@ public final class AnticheatService {
             File dir = playersFile.getParentFile();
             if (dir != null && !dir.exists()) dir.mkdirs();
             YamlConfiguration y = new YamlConfiguration();
-            java.util.Set<UUID> ids = new java.util.HashSet<UUID>();
-            ids.addAll(playerLobby.keySet());
-            ids.addAll(playerGame.keySet());
-            for (UUID id : ids) {
-                EnumSet<Mode> l = playerLobby.get(id);
-                EnumSet<Mode> g = playerGame.get(id);
-                Player p = Bukkit.getPlayer(id);
-                if (p != null) y.set("players." + id + ".name", p.getName());
-                if (l != null) y.set("players." + id + ".lobby", modeIds(l));
-                if (g != null) y.set("players." + id + ".game", modeIds(g));
+            for (Map.Entry<UUID, EnumSet<Mode>> e : playerModes.entrySet()) {
+                Player p = Bukkit.getPlayer(e.getKey());
+                if (p != null) y.set("players." + e.getKey() + ".name", p.getName());
+                y.set("players." + e.getKey() + ".modes", modeIds(e.getValue()));
             }
             y.save(playersFile);
         } catch (Throwable t) {
@@ -254,48 +261,63 @@ public final class AnticheatService {
         return sender.isOp() || sender.hasPermission(ADMIN_PERMISSION);
     }
 
-    /** Server default profiles for one scope. The lobby and game defaults start out identical. */
-    public EnumSet<Mode> defaultModes(boolean gameScope) {
-        return EnumSet.copyOf(gameScope ? defaultGameModes : defaultLobbyModes);
+    /** The shared server-wide default profiles. */
+    public EnumSet<Mode> defaultModes() {
+        return EnumSet.copyOf(defaultModes);
     }
 
-    public boolean setDefaultModes(boolean gameScope, Collection<Mode> modes) {
-        EnumSet<Mode> set = EnumSet.noneOf(Mode.class);
-        if (modes != null) set.addAll(modes);
-        if (set.isEmpty()) set.add(Mode.NONE);
-        set = sanitize(set);
-        if (gameScope) defaultGameModes = set; else defaultLobbyModes = set;
+    /** Default profiles for a game type: its per-game override, else the shared default. */
+    public EnumSet<Mode> defaultModes(GameType game) {
+        if (game != null) {
+            EnumSet<Mode> m = defaultByGame.get(game.id().toLowerCase(Locale.ROOT));
+            if (m != null) return EnumSet.copyOf(m);
+        }
+        return defaultModes();
+    }
+
+    /** Set the shared default (game == null) or a per-game override. */
+    public boolean setDefaultModes(Collection<Mode> modes) {
+        this.defaultModes = sanitize(toSet(modes));
         return true;
     }
 
-    /** Personal independent setting for one scope (lobby or game). */
-    public boolean setPlayerModes(Player p, boolean gameScope, Collection<Mode> modes) {
-        if (p == null) return false;
+    public boolean setDefaultModes(GameType game, Collection<Mode> modes) {
+        if (game == null) return setDefaultModes(modes);
+        EnumSet<Mode> set = sanitize(toSet(modes));
+        defaultByGame.put(game.id().toLowerCase(Locale.ROOT), set);
+        return true;
+    }
+
+    /** Remove a per-game override so the game falls back to the shared default. */
+    public boolean resetDefaultGame(GameType game) {
+        return game != null && defaultByGame.remove(game.id().toLowerCase(Locale.ROOT)) != null;
+    }
+
+    /** Read-only view of the per-game overrides (gameId -> modes). */
+    public Map<String, EnumSet<Mode>> perGameDefaults() {
+        return Collections.unmodifiableMap(defaultByGame);
+    }
+
+    private static EnumSet<Mode> toSet(Collection<Mode> modes) {
         EnumSet<Mode> set = EnumSet.noneOf(Mode.class);
         if (modes != null) set.addAll(modes);
         if (set.isEmpty()) set.add(Mode.NONE);
-        set = sanitize(set);
-        if (gameScope) playerGame.put(p.getUniqueId(), set); else playerLobby.put(p.getUniqueId(), set);
+        return set;
+    }
+
+    /** Set a player's personal setting (one setting, not split by lobby/game). */
+    public boolean setPlayerModes(Player p, Collection<Mode> modes) {
+        if (p == null) return false;
+        playerModes.put(p.getUniqueId(), sanitize(toSet(modes)));
         savePlayers();
         syncNopp(p);
         return true;
     }
 
-    /** Clear a player's personal override for one scope (back to the server default). */
-    public boolean resetPlayerScope(Player p, boolean gameScope) {
-        if (p == null) return false;
-        boolean removed = gameScope ? playerGame.remove(p.getUniqueId()) != null : playerLobby.remove(p.getUniqueId()) != null;
-        if (removed) savePlayers();
-        syncNopp(p);
-        return removed;
-    }
-
-    /** Clear both personal overrides for a player. */
+    /** Clear a player's personal setting (back to the shared default / per-game override). */
     public void resetPlayer(Player p) {
         if (p == null) return;
-        boolean a = playerLobby.remove(p.getUniqueId()) != null;
-        boolean b = playerGame.remove(p.getUniqueId()) != null;
-        if (a || b) savePlayers();
+        if (playerModes.remove(p.getUniqueId()) != null) savePlayers();
         syncNopp(p);
     }
 
@@ -304,35 +326,42 @@ public final class AnticheatService {
         try { net.openhypixel.bots.ai.util.CheatIntel.setNoppScanned(p, usesNopp(p)); } catch (Throwable ignored) {}
     }
 
-    public boolean hasOverride(Player p, boolean gameScope) {
-        if (p == null) return false;
-        return (gameScope ? playerGame : playerLobby).containsKey(p.getUniqueId());
+    public boolean hasOverride(Player p) {
+        return p != null && playerModes.containsKey(p.getUniqueId());
     }
 
-    /** The player's effective modes for the requested scope: personal override, else the server default. */
-    public EnumSet<Mode> effectiveModes(Player p, boolean gameScope) {
+    /** The player's effective modes: personal override, else the current game's override, else the shared default. */
+    public EnumSet<Mode> effectiveModes(Player p) {
         if (p != null) {
-            EnumSet<Mode> own = (gameScope ? playerGame : playerLobby).get(p.getUniqueId());
+            EnumSet<Mode> own = playerModes.get(p.getUniqueId());
             if (own != null) return EnumSet.copyOf(own);
         }
-        return defaultModes(gameScope);
+        return defaultModes(currentGameType(p));
     }
 
-    /** The player's effective modes for the scope they are currently in. */
-    public EnumSet<Mode> effectiveModes(Player p) {
-        return effectiveModes(p, p != null && inGame(p));
+    /** The game type the player is in right now (null when not in a game / in the anticheat test world). */
+    public GameType currentGameType(Player p) {
+        if (p == null) return null;
+        GameManager gm = OpenHypixel.find(GameManager.class);
+        if (gm == null) return null;
+        try {
+            Game g = gm.gameOf(p);
+            return g == null ? null : g.type();
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
-    public String modeList(boolean gameScope) {
-        return joinModes(defaultModes(gameScope));
+    public String modeList() {
+        return joinModes(defaultModes());
     }
 
     public String effectiveModeList(Player p) {
         return joinModes(effectiveModes(p));
     }
 
-    public String modeList(Player p, boolean gameScope) {
-        return joinModes(effectiveModes(p, gameScope));
+    public String modeList(Player p) {
+        return joinModes(effectiveModes(p));
     }
 
     private static String joinModes(Collection<Mode> modes) {
@@ -343,6 +372,40 @@ public final class AnticheatService {
         }
         return sb.toString();
     }
+
+    // ------------------------------------------------------------------ legacy aliases (lobby/game scope removed)
+
+    /** @deprecated the lobby/game split is gone: both scopes are the single shared default. */
+    @Deprecated
+    public EnumSet<Mode> defaultModes(boolean gameScope) { return defaultModes(); }
+
+    /** @deprecated use {@link #setDefaultModes(Collection)}. */
+    @Deprecated
+    public boolean setDefaultModes(boolean gameScope, Collection<Mode> modes) { return setDefaultModes(modes); }
+
+    /** @deprecated use {@link #setPlayerModes(Player, Collection)}. */
+    @Deprecated
+    public boolean setPlayerModes(Player p, boolean gameScope, Collection<Mode> modes) { return setPlayerModes(p, modes); }
+
+    /** @deprecated use {@link #resetPlayer(Player)}. */
+    @Deprecated
+    public boolean resetPlayerScope(Player p, boolean gameScope) { resetPlayer(p); return true; }
+
+    /** @deprecated use {@link #hasOverride(Player)}. */
+    @Deprecated
+    public boolean hasOverride(Player p, boolean gameScope) { return hasOverride(p); }
+
+    /** @deprecated use {@link #effectiveModes(Player)}. */
+    @Deprecated
+    public EnumSet<Mode> effectiveModes(Player p, boolean gameScope) { return effectiveModes(p); }
+
+    /** @deprecated use {@link #modeList()}. */
+    @Deprecated
+    public String modeList(boolean gameScope) { return modeList(); }
+
+    /** @deprecated use {@link #modeList(Player)}. */
+    @Deprecated
+    public String modeList(Player p, boolean gameScope) { return modeList(p); }
 
     // ------------------------------------------------------------------ scope lookup
 
@@ -403,6 +466,23 @@ public final class AnticheatService {
         return p != null && modesFor(p).contains(Mode.NOPP);
     }
 
+    /**
+     * Whether the Watchdog may physically punish this player (setback / kick / ban) on a flag. A player whose only
+     * modes are 'none' and/or 'nopp' is still checked (the violation level is recorded, so the bots' suspicion
+     * score can see a cheater even when they switched the anticheat off), but is never pulled back, kicked or
+     * banned — 'none' means "don't interfere", not "don't look". Any real profile (hypixel2020, openhypixel,
+     * hypixel2026, vanilla, vanilla-edit, custom) punishes as usual.
+     */
+    public boolean punishes(Player p) {
+        if (p == null) return true;
+        EnumSet<Mode> modes = modesFor(p);
+        if (modes.isEmpty()) return true;
+        for (Mode m : modes) {
+            if (m != Mode.NONE && m != Mode.NOPP) return true;
+        }
+        return false;
+    }
+
     /** Called when a player joins: keep the nopp scan flag in line with their saved (or default) mode. */
     public void playerJoined(Player p) {
         syncNopp(p);
@@ -410,7 +490,7 @@ public final class AnticheatService {
 
     /** Legacy 2020 gaps apply only when every selected built-in profile that cares enables the gap. */
     public boolean legacyGap(Player p, String gap) {
-        EnumSet<Mode> modes = p == null ? defaultGameModes : modesFor(p);
+        EnumSet<Mode> modes = p == null ? defaultModes() : modesFor(p);
         boolean any = false;
         for (Mode m : modes) {
             Boolean v = gapFor(m, gap);

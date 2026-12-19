@@ -23,6 +23,7 @@ public abstract class GameBrain extends BaseBrain {
     private final Map<UUID, double[]> acSeen = new HashMap<>();
     private long nextAcScan;
     private long lastAcCallout = -10000;
+    private long lastNoobCallout = -10000;
 
     protected GameBrain(Game game) { this.game = game; }
 
@@ -136,11 +137,25 @@ public abstract class GameBrain extends BaseBrain {
                 // "I think someone is hacking" — English, rate-limited, sometimes a report follows.
                 // Note: callout(text, chance) multiplies the chance by the bot's chattiness, so a 0 chance would
                 // make the line impossible; the outer roll already decides whether to speak, so say it directly.
-                if (now - lastAcCallout > 200 && ctx.rng.nextDouble() < 0.75) {
+                if (now - lastAcCallout > 600 && ctx.rng.nextDouble() < 0.5) {
                     lastAcCallout = now;
-                    ctx.chat.say(acLine(v), 0);
+                    // stop walking/fighting for a moment — a bot that notices a hacker stops and types about it
+                    try { ctx.nav.stop(); } catch (Throwable ignored) {}
+                    // sometimes mention the player by name (@name), like a human calling them out in chat
+                    String mention = ctx.rng.nextDouble() < 0.4 ? "@" + s.player.getName() + " " : "";
+                    ctx.chat.say(mention + acLine(v), 0);
                 }
                 if (ctx.rng.nextDouble() < 0.15) ctx.chat.report(s.player.getName());
+            } else if (v < CheatIntel.SUSPICIOUS && s.confidence(now) > 0.4 && s.lastPos != null
+                    && s.lastPos.distance(ctx.pos()) < 40 && cheatingSign(s)) {
+                // No VL yet (the anticheat has not caught up) but something is clearly off: a bot pretending to be
+                // a new player still calls it out, in a noob voice, at a much lower rate ("you're definitely hacking").
+                if (now - lastNoobCallout > 900 && ctx.rng.nextDouble() < 0.2) {
+                    lastNoobCallout = now;
+                    try { ctx.nav.stop(); } catch (Throwable ignored) {}
+                    String mention = ctx.rng.nextDouble() < 0.3 ? "@" + s.player.getName() + " " : "";
+                    ctx.chat.say(mention + noobLine(), 0);
+                }
             }
         }
         // drop stale entries
@@ -150,17 +165,40 @@ public abstract class GameBrain extends BaseBrain {
         }
     }
 
+    /** A cheater without a flag yet still shows it: flying with flight off, or a small VL already logged. */
+    private boolean cheatingSign(Sighting s) {
+        try {
+            if (s.player.isFlying()) return true;             // flight ability with a no-flight profile
+            return CheatIntel.score(s.player) > 8;            // already flagged a bit (below SUSPICIOUS)
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** A new-player voice for a suspected cheater: "you're definitely hacking" with a noob tone. */
+    private String noobLine() {
+        String[] l = {
+                "im kinda new but u definitely hacking", "i just started but ur hacking fr",
+                "noob here but that's hacking", "im bad but u definitely hacking",
+                "even i can tell u hacking", "u think im new so i wont notice? ur hacking",
+                "im a noob but even i know u hacking", "i dont play much but thats hacking",
+                "u hacking? even a noob like me sees it",
+        };
+        return l[ctx.rng.nextInt(l.length)];
+    }
+
     /** One random English line from a bigger pool, so repeated callouts vary; heavier when the score is very high. */
     private String acLine(double v) {
         String[] l = {
                 "i think someone is hacking", "that guy is hacking", "he's hacking", "someone is cheating",
-                "bro is cheating", "watchdog where", "nice hacks", "that's so sus", "hacker lol", "wdr him",
-                "bro is definitely hacking", "this guy is hacking for sure", "is that guy flying?? hacker",
-                "how is he doing that, that's hacking", "cmon watchdog, he's cheating", "that's not legit at all",
-                "he's moving like a hacker", "something is off with him, hacking", "that guy is sus af",
+                "bro is cheating", "cmon watchdog, he's cheating", "that's not legit at all",
+                "he's moving like a hacker", "something is off with him, he's hacking", "that guy is sus af",
                 "report him, he's hacking", "he's 100% cheating", "i smell a hacker", "no way that's legit",
                 "someone here is hacking", "bro really thinks we won't notice", "that's a bannable one",
                 "ok who's using hacks here", "he's definitely using something", "that's just not normal movement",
+                "watchdog, this guy is hacking", "is he flying? that's hacking", "this is not vanilla movement",
+                "he's hacking for sure", "he's definitely hacking, report him", "how is that even possible, he's hacking",
+                "he's so obviously cheating", "that movement is not legit", "i think someone here is hacking",
         };
         String s = l[ctx.rng.nextInt(l.length)];
         return v >= 60 ? s + " fr" : s;

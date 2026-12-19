@@ -291,10 +291,14 @@ via:
 #             none   no bans and no kicks; cheaters are allowed to keep playing
 # ---------------------------------------------------------------------------
 anticheat:
-  # Server default profiles. Lobby and game start out the same (a player who sets their own mode sees the
-  # same anticheat everywhere unless they change it per scope); `game` may be set differently if you want it.
-  lobby: [openhypixel]
-  game: [openhypixel]
+  # Shared server-wide default profiles, used by every player who has no personal setting and every game that has
+  # no per-game override. A player has ONE personal setting (no more separate lobby/game scopes).
+  default: [openhypixel]
+  # Per-game overrides: a game type (GameType.id(), e.g. bedwars_eight_one, solo_normal) can get its own profiles
+  # and then takes precedence over `default` for that mode only. Empty = every mode uses the shared default.
+  #per-game:
+  #  bedwars_eight_one: [hypixel2026]
+  #  solo_normal: [openhypixel]
   require-permission: false
   ban-mode: real
   custom:

@@ -229,6 +229,10 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
         debug(p, check, ChatColor.RED + "FLAG +" + Util.fmt(addVl) + " -> vl " + Util.fmt1(vl) + ChatColor.GRAY + " " + det
                 + (cancel ? ChatColor.RED + " [cancel]" : ""));
         if (!enforce) { doBan = false; doKick = false; }
+        // A player on 'none' (or pure 'nopp') is still checked — the VL is recorded so the bots' suspicion score
+        // catches them — but is never physically punished: no setback/cancel, no kick, no ban. The flag still
+        // logs/alerts (the staff see it) and the all-time scoreboard still counts it.
+        if (!(anticheat == null || anticheat.punishes(p))) { cancel = false; doBan = false; doKick = false; }
         if (doBan && !bans.isPending(p.getUniqueId())) bans.schedule(p, check.name());
         if (doKick) {
             final Player fp = p;

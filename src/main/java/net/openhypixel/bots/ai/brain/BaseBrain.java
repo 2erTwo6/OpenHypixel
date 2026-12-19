@@ -136,6 +136,9 @@ public abstract class BaseBrain implements BotBrain {
         boolean sus = killer != null && (net.openhypixel.bots.ai.perception.PlayerStats.cps(killer) > 14.5
                 || net.openhypixel.bots.ai.perception.PlayerStats.recentReach(killer) > 3.6
                 || net.openhypixel.bots.ai.perception.PlayerStats.suspicious(killer));
+        // the bot is dead: cancel anything already queued (a "someone is hacking" callout, idle chatter), so it
+        // stops talking immediately; only the death reaction below is allowed after this point.
+        ctx.chat.clear();
         ctx.chat.died(killer != null, sus, voidDeath);
         // some players really /wdr the guy who killed them (more so the chatty and the salty ones)
         if (sus && ctx.rng.nextDouble() < 0.2 + 0.4 * ctx.persona.skill.chattiness) ctx.chat.report(killer.getName());
