@@ -29,7 +29,7 @@ public final class ProfileFactory {
     private final NameGenerator names;
     private final SkinRepository skins;
     private final Set<String> reservedNames;
-    private String nameFormat = "BOT_%s";
+    private String nameFormat = "";
     /** Global skill multiplier (0.5 easy - 1.5 hard); ops change it live with /bot difficulty. */
     private volatile double difficulty = 1.0D;
 
@@ -136,7 +136,7 @@ public final class ProfileFactory {
     }
 
     private BotSkill rollSkill(Rank rank) {
-        double sweatChance = 0.10D + (rank == Rank.MVP_PLUS || rank == Rank.MVP_PLUS_PLUS ? 0.10D : 0.0D);
+        double sweatChance = 0.06D + (rank == Rank.MVP_PLUS || rank == Rank.MVP_PLUS_PLUS ? 0.08D : 0.0D);
         double roll = rnd.nextDouble();
         boolean sweat = roll < sweatChance;
         boolean beginner = !sweat && roll < sweatChance + 0.12D;

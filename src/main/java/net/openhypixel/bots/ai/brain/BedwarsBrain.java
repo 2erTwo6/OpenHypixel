@@ -152,7 +152,7 @@ public final class BedwarsBrain extends GameBrain {
             double d = ctx.pos().distance(view.bedLocation(color));
             if (d < 45 && (role == Role.DEFENDER || d < 22)) {
                 switchTo(new GuardTask(this, 20 * 25));
-                if (teamMode()) ctx.chat.callout(ctx.rng.nextBoolean() ? "someone at bed" : "bed", 0.4);
+                ctx.chat.callout(defendLine(), 0.6);
                 bedAlertCooldown = ctx.tick + 400;
             }
         }
@@ -263,9 +263,18 @@ public final class BedwarsBrain extends GameBrain {
         for (Sighting s : ctx.perception.all()) {
             if (!s.known || s.ally || s.lastPos == null) continue;
             if (s.confidence(ctx.tick) < 0.3) continue;
-            if (s.estimate(ctx.tick).distance(bed) < 9) return true;
+            // a suspected cheater (high anticheat VL) is treated as a threat from further out
+            double reach = acSuspicious(s.player) ? 16 : 9;
+            if (s.estimate(ctx.tick).distance(bed) < reach) return true;
         }
         return false;
+    }
+
+    /** English defensive call-outs when someone is attacking our bed. */
+    private String defendLine() {
+        String[] l = {"someone is at our bed, defend!", "defend the bed!", "they're breaking the bed, defend!",
+                "come defend, the bed is being attacked!", "bed is getting rushed, defend!", "defend!", "guys defend the bed!"};
+        return l[ctx.rng.nextInt(l.length)];
     }
 
     // ------------------------------------------------------------------------------------------------ utility

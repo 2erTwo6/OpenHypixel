@@ -40,7 +40,7 @@ public final class CoreConfig {
     // bots
     public boolean botsEnabled = true;
     public boolean botsOnlyDuringGame = false;
-    public String botNameFormat = "BOT_%s";
+    public String botNameFormat = "";
     public int botsMaxPlayers = 0;
     public double botsCheaterPercent = 0;
     public final List<CheatProfile> botsCheatTypes = new ArrayList<>();

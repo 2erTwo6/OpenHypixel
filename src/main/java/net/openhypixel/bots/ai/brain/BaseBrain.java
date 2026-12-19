@@ -62,7 +62,7 @@ public abstract class BaseBrain implements BotBrain {
                 ctx.motor.aimEntity(Motor.P_FLICK, flickTarget, AimIntent.FLICK);
             }
             // (combat package) clutches when knocked off / the calm heal after a fight pre-empt the brain this tick
-            if (!ctx.combat.emergencyTick()) think();
+            if (!ctx.combat.emergencyTick()) { beforeThink(); think(); }
             ctx.nav.settle();
             // a player in water holds space: swims to the surface and bobs there, high enough that pushing into a
             // bank triggers vanilla's 0.3 "jump out of water" boost. Without it the body sinks (and on the bottom of
@@ -103,6 +103,9 @@ public abstract class BaseBrain implements BotBrain {
 
     /** Still runs while inactive (e.g. watch the respawn timer). */
     protected void idleTick() {}
+
+    /** Runs just before think() every tick; brains override it for per-tick pre-checks (default none). */
+    protected void beforeThink() {}
 
     protected abstract void think();
 

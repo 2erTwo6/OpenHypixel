@@ -5,15 +5,24 @@ import net.openhypixel.api.game.GameState;
 import net.openhypixel.api.game.GameTeam;
 import net.openhypixel.api.game.events.GameKillEvent;
 import net.openhypixel.bots.ai.perception.Perception;
+import net.openhypixel.bots.ai.perception.Sighting;
+import net.openhypixel.bots.ai.util.CheatIntel;
 import org.bukkit.entity.Player;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /** A brain bound to one game: team awareness, perception filtering to participants, start/end chat. */
 public abstract class GameBrain extends BaseBrain {
     protected final Game game;
     private boolean saidStart, saidEnd;
     private GameState seenState;
+    /** Last seen anticheat score per enemy UUID (updated by the AC scan, kept ~6s). */
+    private final Map<UUID, double[]> acSeen = new HashMap<>();
+    private long nextAcScan;
+    private long lastAcCallout = -10000;
 
     protected GameBrain(Game game) { this.game = game; }
 
@@ -91,4 +100,58 @@ public abstract class GameBrain extends BaseBrain {
     }
 
     protected boolean playing() { return game.state() == GameState.PLAYING; }
+
+    // ------------------------------------------------------------------------------------------------ AC intel
+
+    /** Latest anticheat score we have for a player (0 when unknown / stale). */
+    public double acScore(Player p) {
+        if (p == null) return 0;
+        double[] e = acSeen.get(p.getUniqueId());
+        if (e == null || ctx.tick - (long) e[1] > 120) return 0; // >6s stale
+        return e[0];
+    }
+
+    public boolean acSuspicious(Player p) { return acScore(p) >= CheatIntel.SUSPICIOUS; }
+
+    @Override
+    protected void beforeThink() {
+        if (!playing() || ctx.tick < nextAcScan) return;
+        nextAcScan = ctx.tick + 20; // once a second
+        acScan();
+    }
+
+    /**
+     * Background anticheat scan: for every enemy the bot actually sees (known, in sight), read their VL from the
+     * plugin's Watchdog and (when installed) nopp. A high score is remembered so the brain can react (defend earlier
+     * against a suspected hacker), and sometimes the bot voices it in English and files a /wdr.
+     */
+    private void acScan() {
+        long now = ctx.tick;
+        for (Sighting s : ctx.perception.all()) {
+            if (!s.known || s.ally || s.player == null || s.player == ctx.player) continue;
+            double v = CheatIntel.score(s.player);
+            if (v > 0.5) acSeen.put(s.player.getUniqueId(), new double[]{v, now});
+            if (v >= CheatIntel.SUSPICIOUS && s.confidence(now) > 0.4 && s.lastPos != null
+                    && s.lastPos.distance(ctx.pos()) < 40) {
+                // "I think someone is hacking" — English, rate-limited, sometimes a report follows.
+                if (now - lastAcCallout > 400 && ctx.rng.nextDouble() < 0.55) {
+                    lastAcCallout = now;
+                    ctx.chat.callout(acLine(v), 0);
+                }
+                if (ctx.rng.nextDouble() < 0.15) ctx.chat.report(s.player.getName());
+            }
+        }
+        // drop stale entries
+        java.util.Iterator<Map.Entry<UUID, double[]>> it = acSeen.entrySet().iterator();
+        while (it.hasNext()) {
+            if (now - (long) it.next().getValue()[1] > 300) it.remove();
+        }
+    }
+
+    private String acLine(double v) {
+        String[] l = {"i think someone is hacking", "that guy is hacking", "he's hacking", "someone is cheating",
+                "bro is cheating", "watchdog where", "nice hacks", "that's so sus", "hacker lol", "wdr him"};
+        String s = l[ctx.rng.nextInt(l.length)];
+        return v >= 60 ? s + " fr" : s;
+    }
 }
