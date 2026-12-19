@@ -2,7 +2,6 @@ package net.openhypixel.watchdog.checks.moving;
 
 import net.openhypixel.watchdog.framework.LegacyCritBurst;
 import net.openhypixel.watchdog.checks.net.PacketClock;
-import net.openhypixel.watchdog.framework.Util;
 import net.minecraft.server.v1_8_R3.EntityPlayer;
 import net.minecraft.server.v1_8_R3.GenericAttributes;
 import net.minecraft.server.v1_8_R3.WorldServer;
@@ -148,19 +147,6 @@ final class MoveProcessor {
         c.velocities = d.velocity.usable(e.seq, 20L + 2L * (ping / 50));
 
         // ------------------------------------------------------------------ checks
-        // TEMP DEBUG (remove after test): why is a real player's flight not being pulled back?
-        if (!Util.isBot(c.player) && (c.flyingMode || (!c.from.ground && !c.to.ground))
-                && (c.flyingMode || d.hoverTicks % 20 == 0)) {
-            org.bukkit.Bukkit.getLogger().info("[WD-DBG] " + c.player.getName()
-                    + " fly=" + c.flyingMode + " noFly=" + eng.noFlight(c.player)
-                    + " creat=" + c.creativeLike + " isFly=" + h.abilities.isFlying
-                    + " active=" + eng.active(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY)
-                    + " hover=" + d.hoverTicks + " len=" + d.leniencyTicks + " hasPos=" + c.hasPos
-                    + " dy=" + String.format("%.3f", c.dy) + " h=" + String.format("%.3f", c.hDist)
-                    + " amp=" + d.speedAmp + " vel=" + c.velocities.size()
-                    + " spd=" + String.format("%.3f", c.moveSpeed)
-                    + " ground=" + c.from.ground + "->" + c.to.ground);
-        }
         c.legacyHover = eng.legacy(c.player, "hover") && legacyHoverPattern(c, d);
         if (!eng.spectator(c.player)) {
             VelocityCheck.check(eng, c);
@@ -177,13 +163,6 @@ final class MoveProcessor {
             } else if (c.flyingMode) CreativeFly.check(eng, c);
             else {
                 SurvivalFly.check(eng, c);
-                // A no-flight profile must also catch a fly hack that never set isFlying (allowFlight stays false,
-                // so flyingMode is false): the client hovers in the air and SurvivalFly's speed model accepts the slow
-                // motion, so it was never flagged — the "can fly" hole. Flag the sustained hover directly.
-                if (!c.creativeLike && eng.noFlight(c.player)
-                        && eng.active(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY)) {
-                    checkHover(eng, c, d);
-                }
             }
             NoFall.check(eng, c);
             if (!c.spectator) Passable.check(eng, c);
@@ -273,32 +252,6 @@ final class MoveProcessor {
             return boots.getEnchantmentLevel(Enchantment.DEPTH_STRIDER);
         } catch (Throwable t) {
             return 0;
-        }
-    }
-
-    /**
-     * No-flight profile, player is not in flyingMode (the client fly hack never set isFlying): a sustained airborne
-     * hover with almost no motion is a violation — the player is flying without the server knowing. ~40 ticks (2 s)
-     * of hovering in place, with no knockback / liquid / ladder / web support, flags forbidden flight.
-     */
-    private static void checkHover(MovingEngine eng, MoveContext c, MovingData d) {
-        boolean air = !c.from.ground && !c.to.ground
-                && !c.from.climbable && !c.to.climbable
-                && !c.from.liquidLoose && !c.to.liquidLoose
-                && !c.from.web && !c.to.web
-                && c.velocities.isEmpty() && d.leniencyTicks == 0;
-        if (air && c.hasPos && Math.abs(c.dy) < 0.04 && c.hDist < 0.06) {
-            d.hoverTicks++;
-            if (d.hoverTicks >= 40) {
-                d.hoverTicks = 0;
-                // TEMP DEBUG (remove after test)
-                org.bukkit.Bukkit.getLogger().info("[WD-DBG] " + c.player.getName() + " HOVER TRIGGER forbidden flight");
-                boolean cancel = eng.flag(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY, 5.0,
-                        "forbidden flight (sustained hover, no-flight profile)");
-                if (cancel) c.requestSetback(c.fromLocation());
-            }
-        } else {
-            d.hoverTicks = 0;
         }
     }
 }
