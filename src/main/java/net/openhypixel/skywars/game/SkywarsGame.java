@@ -42,6 +42,7 @@ import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -476,6 +477,20 @@ public final class SkywarsGame implements SkywarsView {
         return l.getX() >= Math.min(min.getX(), max.getX()) && l.getX() <= Math.max(min.getX(), max.getX()) + 1
                 && l.getZ() >= Math.min(min.getZ(), max.getZ()) && l.getZ() <= Math.max(min.getZ(), max.getZ()) + 1
                 && l.getY() >= Math.min(min.getY(), max.getY());
+    }
+
+    /** A placed TNT ignites instantly (next tick, after the place event finished) — SkyWars TNT is thrown/placed and blows up. */
+    public void igniteTnt(final Block b, final Player owner) {
+        Bukkit.getScheduler().runTask(module.plugin(), new Runnable() {
+            @Override public void run() {
+                if (b.getType() != Material.TNT) return;
+                b.setType(Material.AIR);
+                TNTPrimed t = b.getWorld().spawn(b.getLocation().add(0.5, 0, 0.5), TNTPrimed.class);
+                t.setFuseTicks(52);
+                t.setIsIncendiary(false);
+                b.getWorld().playSound(b.getLocation(), Sound.FUSE, 1f, 1f);
+            }
+        });
     }
 
     public void openKitMenu(Player p) {

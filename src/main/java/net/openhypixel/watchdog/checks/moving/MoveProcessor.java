@@ -150,9 +150,14 @@ final class MoveProcessor {
         c.legacyHover = eng.legacy(c.player, "hover") && legacyHoverPattern(c, d);
         VelocityCheck.check(eng, c);
         if (c.flyingMode && !c.creativeLike && eng.noFlight(c.player)) {
-            // Flying where the profile forbids it (survival/adventure flight, e.g. a fly hack or leftover
-            // op flight): SurvivalFly flags it as a violation, instead of the lenient CreativeFly which would
-            // accept normal-speed flight and let the cheat go unseen.
+            // Flying where the profile forbids it (survival/adventure flight, e.g. a fly hack or leftover op
+            // flight): flag the flight itself — SurvivalFly's speed model would accept a slow vertical/hover
+            // flight (dy 0.375 < jump 0.42), so the mere act of flying in a no-flight profile is a violation.
+            if (h.abilities.isFlying && eng.active(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY)) {
+                boolean cancel = eng.flag(c.player, net.openhypixel.api.watchdog.CheckType.MOVING_SURVIVALFLY, 5.0,
+                        "forbidden flight (no-flight profile)");
+                if (cancel) c.requestSetback(c.fromLocation());
+            }
             SurvivalFly.check(eng, c);
         } else if (c.flyingMode) CreativeFly.check(eng, c);
         else SurvivalFly.check(eng, c);

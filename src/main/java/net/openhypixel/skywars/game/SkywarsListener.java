@@ -190,7 +190,10 @@ public final class SkywarsListener implements Listener {
         if (!g.canBuildAt(e.getBlock().getLocation())) {
             e.setCancelled(true);
             e.getPlayer().sendMessage(ChatColor.RED + "You can't place blocks here!");
+            return;
         }
+        // TNT is a throwable: a placed TNT block ignites right away (like the Bed Wars gadget).
+        if (e.getBlock().getType() == Material.TNT) g.igniteTnt(e.getBlock(), e.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
