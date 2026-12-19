@@ -132,12 +132,16 @@ public abstract class GameBrain extends BaseBrain {
             if (!s.known || s.ally || s.player == null || s.player == ctx.player) continue;
             double v = CheatIntel.score(s.player);
             if (v > 0.5) acSeen.put(s.player.getUniqueId(), new double[]{v, now});
+            // call out real human players; a cheating bot is only called out at a small chance and much less often
+            boolean isBotPlayer = net.openhypixel.watchdog.framework.Util.isBot(s.player);
             if (v >= CheatIntel.SUSPICIOUS && s.confidence(now) > 0.4 && s.lastPos != null
                     && s.lastPos.distance(ctx.pos()) < 40) {
                 // "I think someone is hacking" — English, rate-limited, sometimes a report follows.
                 // Note: callout(text, chance) multiplies the chance by the bot's chattiness, so a 0 chance would
                 // make the line impossible; the outer roll already decides whether to speak, so say it directly.
-                if (now - lastAcCallout > 600 && ctx.rng.nextDouble() < 0.5) {
+                long cd = isBotPlayer ? 3600 : 1200;      // bot target: ~3 min, human: ~60 s
+                double chance = isBotPlayer ? 0.1 : 0.35; // bot target: small chance, human: 35%
+                if (now - lastAcCallout > cd && ctx.rng.nextDouble() < chance) {
                     lastAcCallout = now;
                     // stop walking/fighting for a moment — a bot that notices a hacker stops and types about it
                     try { ctx.nav.stop(); } catch (Throwable ignored) {}
@@ -145,12 +149,14 @@ public abstract class GameBrain extends BaseBrain {
                     String mention = ctx.rng.nextDouble() < 0.4 ? "@" + s.player.getName() + " " : "";
                     ctx.chat.say(mention + acLine(v), 0);
                 }
-                if (ctx.rng.nextDouble() < 0.15) ctx.chat.report(s.player.getName());
+                if (ctx.rng.nextDouble() < (isBotPlayer ? 0.02 : 0.15)) ctx.chat.report(s.player.getName());
             } else if (v < CheatIntel.SUSPICIOUS && s.confidence(now) > 0.4 && s.lastPos != null
                     && s.lastPos.distance(ctx.pos()) < 40 && cheatingSign(s)) {
                 // No VL yet (the anticheat has not caught up) but something is clearly off: a bot pretending to be
                 // a new player still calls it out, in a noob voice, at a much lower rate ("you're definitely hacking").
-                if (now - lastNoobCallout > 900 && ctx.rng.nextDouble() < 0.2) {
+                long cd = isBotPlayer ? 4800 : 1800;      // bot target: ~4 min, human: ~90 s
+                double chance = isBotPlayer ? 0.05 : 0.15;
+                if (now - lastNoobCallout > cd && ctx.rng.nextDouble() < chance) {
                     lastNoobCallout = now;
                     try { ctx.nav.stop(); } catch (Throwable ignored) {}
                     String mention = ctx.rng.nextDouble() < 0.3 ? "@" + s.player.getName() + " " : "";
