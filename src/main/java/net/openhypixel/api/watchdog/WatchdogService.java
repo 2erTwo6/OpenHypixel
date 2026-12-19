@@ -14,6 +14,11 @@ public interface WatchdogService {
      */
     boolean flag(Player p, CheckType check, double addVl, String details);
     double violationLevel(Player p, CheckType check);
+    /**
+     * True when the player has opted into the external nopp anticheat (OpenHypixel /anticheat nopp). The plugin's
+     * own checks are skipped for such a player and the bots read nopp's VLs instead. Default false (nopp off).
+     */
+    default boolean noppActive(Player p) { return false; }
     /** Exempt a player from a check (or whole group via any check of it when group=true) for durationMs. */
     void exempt(Player p, CheckType check, long durationMs);
     boolean isExempt(Player p, CheckType check);

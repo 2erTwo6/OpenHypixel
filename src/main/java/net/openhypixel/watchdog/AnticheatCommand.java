@@ -23,7 +23,7 @@ import java.util.Locale;
 public final class AnticheatCommand implements CommandExecutor, TabCompleter {
     private static final String P = ChatColor.AQUA + "[AC] " + ChatColor.GRAY;
     private static final List<String> MODES = Arrays.asList(
-            "none", "hypixel2020", "openhypixel", "hypixel2026", "vanilla", "vanilla-edit", "custom");
+            "none", "hypixel2020", "openhypixel", "hypixel2026", "vanilla", "vanilla-edit", "custom", "nopp");
     private static final List<String> SUBS = Arrays.asList(
             "status", "list", "reset", "lobby", "game", "default", "player", "ban", "reload");
 

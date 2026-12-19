@@ -27,12 +27,12 @@ public final class CheatIntel {
     public static final double SUSPICIOUS = 40;
 
     private static Class<?> noppClass;
-    private static Method noppGet, noppData, noppPlayerData, noppChecks, noppVl;
+    private static Method noppGet, noppData, noppPlayerData, noppChecks, noppVl, noppSetScanned;
     private static boolean noppProbed;
 
     private CheatIntel() {}
 
-    /** Total suspicion 0..+ for a player: max of our Watchdog checks plus the summed nopp VLs. */
+    /** Total suspicion 0..+ for a player: max of our Watchdog checks plus (when the player opted into nopp) nopp VLs. */
     public static double score(Player p) {
         if (p == null) return 0;
         double s = 0;
@@ -42,13 +42,29 @@ public final class CheatIntel {
                 double v = wd.violationLevel(p, t);
                 if (v > s) s = v;
             }
+            // nopp is opt-in: only a player who chose /anticheat nopp is scanned by it (default disabled).
+            if (wd.noppActive(p)) s += noppScore(p);
         }
-        s += noppScore(p);
         return s;
     }
 
     /** True when the player is a suspected cheater (score at/above SUSPICIOUS). */
     public static boolean suspicious(Player p) { return score(p) >= SUSPICIOUS; }
+
+    /**
+     * Turn nopp's per-player scanning on/off. Called when a player switches anticheat modes: choosing the nopp mode
+     * makes nopp track them (they were not scanned by default), anything else turns it back off. Reflective, safe.
+     */
+    public static void setNoppScanned(Player p, boolean scanned) {
+        if (p == null || !probeNopp()) return;
+        try {
+            Object n = noppGet.invoke(null);
+            if (n == null) return;
+            Object data = noppData.invoke(n);
+            noppSetScanned.invoke(data, p, scanned);
+        } catch (Throwable ignored) {
+        }
+    }
 
     /** Sum of every enabled nopp check's VL for the player (0 when nopp is absent). Reflective, never throws. */
     private static double noppScore(Player p) {
@@ -84,7 +100,8 @@ public final class CheatIntel {
             noppPlayerData = noppData.getReturnType().getMethod("get", Player.class);
             noppChecks = noppPlayerData.getReturnType().getMethod("checks");
             noppVl = Class.forName("net.nopp.ac.check.Check").getMethod("vl");
-            return noppVl != null;
+            noppSetScanned = noppData.getReturnType().getMethod("setScanned", Player.class, boolean.class);
+            return noppVl != null && noppSetScanned != null;
         } catch (Throwable t) {
             noppClass = null;
             return false;

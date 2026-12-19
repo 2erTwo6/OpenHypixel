@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class AnticheatService {
     public enum Mode {
-        NONE, HYPIXEL2020, OPENHYPIXEL, HYPIXEL2026, VANILLA, VANILLA_EDIT, CUSTOM;
+        NONE, HYPIXEL2020, OPENHYPIXEL, HYPIXEL2026, VANILLA, VANILLA_EDIT, CUSTOM, NOPP;
 
         public String id() { return name().toLowerCase(Locale.ROOT); }
 
@@ -277,6 +277,7 @@ public final class AnticheatService {
         set = sanitize(set);
         if (gameScope) playerGame.put(p.getUniqueId(), set); else playerLobby.put(p.getUniqueId(), set);
         savePlayers();
+        syncNopp(p);
         return true;
     }
 
@@ -285,6 +286,7 @@ public final class AnticheatService {
         if (p == null) return false;
         boolean removed = gameScope ? playerGame.remove(p.getUniqueId()) != null : playerLobby.remove(p.getUniqueId()) != null;
         if (removed) savePlayers();
+        syncNopp(p);
         return removed;
     }
 
@@ -294,6 +296,12 @@ public final class AnticheatService {
         boolean a = playerLobby.remove(p.getUniqueId()) != null;
         boolean b = playerGame.remove(p.getUniqueId()) != null;
         if (a || b) savePlayers();
+        syncNopp(p);
+    }
+
+    /** Keep the external nopp anticheat's per-player scan flag in line with the player's chosen mode (opt-in). */
+    private void syncNopp(Player p) {
+        try { net.openhypixel.bots.ai.util.CheatIntel.setNoppScanned(p, usesNopp(p)); } catch (Throwable ignored) {}
     }
 
     public boolean hasOverride(Player p, boolean gameScope) {
@@ -376,6 +384,8 @@ public final class AnticheatService {
             if (m == Mode.NONE) continue;
             // Hypixel2026 is deliberately weakened: the InvManager / ChestStealer container-click checks are off.
             if (m == Mode.HYPIXEL2026 && H26_REMOVED_CHECKS.contains(t)) continue;
+            // nopp is an external anticheat: the plugin's own checks are skipped (nopp handles the player).
+            if (m == Mode.NOPP) continue;
             if (FULL.contains(m)) return true;
             if (m == Mode.VANILLA || m == Mode.VANILLA_EDIT) {
                 if (VANILLA_CHECKS.contains(t)) return true;
@@ -384,6 +394,16 @@ public final class AnticheatService {
             }
         }
         return false;
+    }
+
+    /** True when the player has opted into the external nopp anticheat (OpenHypixel /anticheat nopp). */
+    public boolean usesNopp(Player p) {
+        return p != null && modesFor(p).contains(Mode.NOPP);
+    }
+
+    /** Called when a player joins: keep the nopp scan flag in line with their saved (or default) mode. */
+    public void playerJoined(Player p) {
+        syncNopp(p);
     }
 
     /** Legacy 2020 gaps apply only when every selected built-in profile that cares enables the gap. */

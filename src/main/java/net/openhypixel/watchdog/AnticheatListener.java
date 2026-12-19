@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -59,6 +60,11 @@ public final class AnticheatListener implements Listener {
             p.setFlying(false);
             p.setAllowFlight(false);
         }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onJoin(PlayerJoinEvent e) {
+        ac.playerJoined(e.getPlayer());
     }
 
     private void tick() {

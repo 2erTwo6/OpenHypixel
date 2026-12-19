@@ -147,6 +147,11 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
         return anticheat == null || anticheat.allows(p, check);
     }
 
+    @Override
+    public boolean noppActive(Player p) {
+        return anticheat != null && anticheat.usesNopp(p);
+    }
+
     /** Dynamic legacy-2020 gap lookup for the selected profile(s). */
     public boolean legacyGap(Player p, String gap) {
         return anticheat != null && anticheat.legacyGap(p, gap);
