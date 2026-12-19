@@ -126,6 +126,11 @@ final class MovingEngine {
         return false;
     }
 
+    /** True if the player's profile forbids flight (SurvivalFly instead of the lenient CreativeFly). */
+    boolean noFlight(Player p) {
+        return wd == null || wd.anticheat() == null || wd.anticheat().noFlight(p);
+    }
+
     boolean active(Player p, CheckType t) {
         return enabled(p, t) && !service.isExempt(p, t);
     }

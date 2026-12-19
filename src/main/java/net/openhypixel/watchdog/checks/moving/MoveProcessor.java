@@ -149,7 +149,12 @@ final class MoveProcessor {
         // ------------------------------------------------------------------ checks
         c.legacyHover = eng.legacy(c.player, "hover") && legacyHoverPattern(c, d);
         VelocityCheck.check(eng, c);
-        if (c.flyingMode) CreativeFly.check(eng, c);
+        if (c.flyingMode && !c.creativeLike && eng.noFlight(c.player)) {
+            // Flying where the profile forbids it (survival/adventure flight, e.g. a fly hack or leftover
+            // op flight): SurvivalFly flags it as a violation, instead of the lenient CreativeFly which would
+            // accept normal-speed flight and let the cheat go unseen.
+            SurvivalFly.check(eng, c);
+        } else if (c.flyingMode) CreativeFly.check(eng, c);
         else SurvivalFly.check(eng, c);
         NoFall.check(eng, c);
         if (!c.spectator) Passable.check(eng, c);
