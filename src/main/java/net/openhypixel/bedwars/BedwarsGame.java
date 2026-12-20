@@ -177,8 +177,8 @@ public final class BedwarsGame implements BedwarsView {
         waitingLobby = point(MapKeys.WAITING_LOBBY, true);
         if (waitingLobby == null) waitingLobby = mid.clone().add(0, 40, 0);
         // Some imported maps put the waiting lobby in a glass cage far above mid (e.g. y=140 vs mid y=93).
-        // Bring it down to an open platform just above mid so players stand next to the map, not in a high cage.
-        if (waitingLobby.getY() > mid.getY() + 25) waitingLobby = mid.clone().add(0, 14, 0);
+        // Put it on the mid platform next to the map instead of up in a cage.
+        if (waitingLobby.getY() > mid.getY() + 25) waitingLobby = mid.clone().add(0, 1, 0);
         spectatorSpawn = point(MapKeys.SPECTATOR, true);
         if (spectatorSpawn == null) spectatorSpawn = mid.clone().add(0, 20, 0);
 
@@ -497,8 +497,8 @@ public final class BedwarsGame implements BedwarsView {
     /** Open the team picker in the waiting lobby. Choosing a team is honoured when teams are assigned at start. */
     void openTeamSelect(Player p) {
         Menu m = new Menu("Select Your Team", 2);
-        // centred layout: up to four teams per row, slots in the middle of each 9-wide row
-        int[] slots = {2, 3, 4, 5, 11, 12, 13, 14};
+        // left-aligned layout: teams run left to right across the top row, one empty slot between each
+        int[] slots = {0, 2, 4, 6, 8, 10, 12, 14};
         int n = Math.min(teams.size(), slots.length);
         for (int i = 0; i < n; i++) {
             final TeamColor c = teams.get(i).color;

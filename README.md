@@ -1,4 +1,4 @@
-# OpenHypixel 1.1.1
+# OpenHypixel 1.1.2
 
 **English** | [简体中文](README_zh.md)
 

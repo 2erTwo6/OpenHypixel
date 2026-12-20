@@ -72,7 +72,7 @@ public final class BedwarsGenerator {
         m.boundsFromCanvas(22);
 
         // ---- waiting lobby + spectator
-        waitingLobby(m, t, teams);
+        // (waiting lobby is the mid platform: WAITING_LOBBY point set in midIsland)
         m.point(MapKeys.SPECTATOR, 0.5, TOP + 30, 0.5, 0f);
         m.meta.put("layout", eight ? "bedwars-8" : "bedwars-4");
         return m;
@@ -275,6 +275,11 @@ public final class BedwarsGenerator {
 
         int clear = Features.bedwarsCentre(c, t, r, 0, platY + 1, 0);
         m.stand(MapKeys.MID, 0, platY + 1, Math.min(platR - 1, clear + 2), 180f);
+        // Waiting lobby stands on the mid platform itself (players wait next to the map, not in a high box):
+        // a spot on the platform edge opposite the mid generator, clear of the centrepiece.
+        int wlz = -Math.min(platR - 1, clear + 2);
+        m.stand(MapKeys.WAITING_LOBBY, 0, platY + 1, wlz, 0f);
+        m.box("waiting.lobby.bounds", -platR - 1, platY - 1, -platR - 1, platR + 1, platY + 5, platR + 1);
 
         // ground ring decoration: lamps between the ramps, trees on the diagonals, benches/crates on the wings
         for (int i = 0; i < 8; i++) {
@@ -329,30 +334,6 @@ public final class BedwarsGenerator {
     }
 
     // =========================================================================================== waiting lobby
-    private static void waitingLobby(GeneratedMap m, Theme t, int teams) {
-        BlockCanvas c = m.canvas;
-        // Open platform just above mid (not a glass box high above the map): players see the map and their teams.
-        int wy = TOP + 12;
-        int half = 10;
-        TeamColor[] colors = TeamColor.values();
-        for (int x = -half; x <= half; x++)
-            for (int z = -half; z <= half; z++) {
-                int ring = Math.max(Math.abs(x), Math.abs(z));
-                int st;
-                if (ring == half) st = t.floorTrim;
-                else if (ring == 0) st = t.lamp;
-                else if (ring % 3 == 0) {
-                    // team-coloured ring segments
-                    double a = Math.atan2(z, x);
-                    int seg = (int) Math.floor(((a + Math.PI) / (2 * Math.PI)) * teams) % teams;
-                    st = B.s(B.STAINED_CLAY, colors[seg].woolData());
-                } else st = ((x + z) & 1) == 0 ? B.s(B.STAINED_CLAY, 0) : B.s(B.STAINED_CLAY, 8);
-                c.set(x, wy, z, st);
-                c.set(x, wy - 1, z, t.floorTrim);
-            }
-        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) c.set(sx * 6, wy, sz * 6, t.lamp);
-        m.stand(MapKeys.WAITING_LOBBY, 0, wy + 1, 0, 0f);
-        m.box("waiting.lobby.bounds", -half - 1, wy - 1, -half - 1, half + 1, wy + 5, half + 1);
-        m.spawn = new double[]{0.5, wy + 1, 0.5, 0};
-    }
+    // The waiting lobby is the mid platform itself (WAITING_LOBBY point set in midIsland): players wait on the
+    // map's own platform next to the generators instead of in a separate high box above the map.
 }
