@@ -6,6 +6,7 @@ package net.openhypixel.duels;
 
 import net.openhypixel.api.OpenHypixel;
 import net.openhypixel.api.core.PlayerNames;
+import net.openhypixel.api.core.ProfileService;
 import net.openhypixel.api.bot.Bot;
 import net.openhypixel.api.bot.BotService;
 import net.openhypixel.api.game.Game;
@@ -319,6 +320,9 @@ final class DuelGame implements Game, HumanPriorityGame {
         module.log("DUELS_RESULT game=" + id + " mode=" + type.id() + " winner=" + (winner == null ? "none" : winner.getName())
                 + " winnerBot=" + (winner != null && CoreUtil.isBot(winner)) + " loser=" + (loser == null ? "none" : loser.getName())
                 + " reason=" + reason + detail);
+        if (winner != null && !CoreUtil.isBot(winner)) {
+            try { OpenHypixel.find(ProfileService.class).recordDuelWin(winner); } catch (Throwable ignored) {}
+        }
         refreshSidebar();
         String line = winner == null ? ChatColor.RED + "The match was cancelled." : PlayerNames.display(winner) + ChatColor.YELLOW + " WON the " + type.displayName + "! " + ChatColor.GRAY + "(" + reason + ")";
         broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");

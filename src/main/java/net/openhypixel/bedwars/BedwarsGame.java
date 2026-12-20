@@ -24,6 +24,8 @@ import net.openhypixel.bedwars.shop.Trap;
 import net.openhypixel.bedwars.shop.UpgradeShop;
 import net.openhypixel.bedwars.shop.Upgrade;
 import net.openhypixel.bedwars.util.Items;
+import net.openhypixel.core.gui.ItemBuilder;
+import net.openhypixel.core.gui.Menu;
 import net.openhypixel.bedwars.util.Text;
 import net.openhypixel.bedwars.world.BelowNameHealth;
 import net.openhypixel.bedwars.world.Generator;
@@ -39,6 +41,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
@@ -62,6 +65,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -96,6 +100,8 @@ public final class BedwarsGame implements BedwarsView {
     final Map<UUID, BwPlayer> players = new LinkedHashMap<>();
     final List<BwTeam> teams = new ArrayList<>();
     private final Map<TeamColor, BwTeam> byColor = new EnumMap<>(TeamColor.class);
+    /** Player-chosen team (waiting lobby), honoured by assignTeams when the game starts. */
+    final Map<UUID, TeamColor> preferred = new HashMap<>();
     final Set<Long> placed = new HashSet<>();
     private final List<Generator> generators = new ArrayList<>();
     private final List<Location> diamondLocs = new ArrayList<>(), emeraldLocs = new ArrayList<>();
@@ -170,6 +176,9 @@ public final class BedwarsGame implements BedwarsView {
         if (mid == null) mid = world.getSpawnLocation();
         waitingLobby = point(MapKeys.WAITING_LOBBY, true);
         if (waitingLobby == null) waitingLobby = mid.clone().add(0, 40, 0);
+        // Some imported maps put the waiting lobby in a glass cage far above mid (e.g. y=140 vs mid y=93).
+        // Bring it down to an open platform just above mid so players stand next to the map, not in a high cage.
+        if (waitingLobby.getY() > mid.getY() + 25) waitingLobby = mid.clone().add(0, 14, 0);
         spectatorSpawn = point(MapKeys.SPECTATOR, true);
         if (spectatorSpawn == null) spectatorSpawn = mid.clone().add(0, 20, 0);
 
@@ -464,13 +473,76 @@ public final class BedwarsGame implements BedwarsView {
         }
         broadcast(rankColor(p) + p.getName() + ChatColor.YELLOW + " has joined (" + ChatColor.AQUA + players.size()
                 + ChatColor.YELLOW + "/" + ChatColor.AQUA + type.maxPlayers() + ChatColor.YELLOW + ")!");
+        updateWaitingNametag(p);
         updateWaitingBoards();
         return true;
     }
 
     private void giveLobbyItems(Player p) {
-        p.getInventory().setItem(8, Items.of(Material.BED).name(ChatColor.RED + "" + ChatColor.BOLD + "Return to Lobby"
-                + ChatColor.GRAY + " (Right Click)").lore(ChatColor.GRAY + "Right-click to leave to the lobby!").build());
+        p.getInventory().setItem(4, Items.of(Material.BED)
+                .name(ChatColor.YELLOW + "" + ChatColor.BOLD + "Select Team")
+                .lore(ChatColor.GRAY + "Right-click to pick your team.", "",
+                        ChatColor.GRAY + "Current: " + preferredName(p)).build());
+        p.getInventory().setItem(8, Items.of(Material.SLIME_BALL)
+                .name(ChatColor.RED + "" + ChatColor.BOLD + "Return to Lobby"
+                        + ChatColor.GRAY + " (Right Click)").lore(ChatColor.GRAY + "Right-click to leave to the lobby!").build());
+    }
+
+    /** The player's chosen team name (or "none") for the Select Team item lore. */
+    private String preferredName(Player p) {
+        TeamColor c = preferred.get(p.getUniqueId());
+        return c == null ? ChatColor.GRAY + "none" : c.chat + c.displayName;
+    }
+
+    /** Open the team picker in the waiting lobby. Choosing a team is honoured when teams are assigned at start. */
+    void openTeamSelect(Player p) {
+        Menu m = new Menu("Select Your Team", 2);
+        // centred layout: up to four teams per row, slots in the middle of each 9-wide row
+        int[] slots = {2, 3, 4, 5, 11, 12, 13, 14};
+        int n = Math.min(teams.size(), slots.length);
+        for (int i = 0; i < n; i++) {
+            final TeamColor c = teams.get(i).color;
+            boolean chosen = c.equals(preferred.get(p.getUniqueId()));
+            m.set(slots[i], new ItemBuilder(Material.WOOL, 1, c.dye.getData())
+                    .name(c.chat + c.displayName + " Team")
+                    .lore(ChatColor.GRAY + (chosen ? "Your current team!" : "Click to join this team.")).build(),
+                    new Menu.Click() {
+                        @Override public void click(Player pl, ClickType type) {
+                            setPreferredTeam(pl, c);
+                            pl.playSound(pl.getLocation(), Sound.CLICK, 1f, 1f);
+                            openTeamSelect(pl);
+                        }
+                    });
+        }
+        m.open(p);
+    }
+
+    /** Remember the player's chosen team; assignTeams honours it when the game starts. */
+    void setPreferredTeam(Player p, TeamColor c) {
+        if (c == null) return;
+        preferred.put(p.getUniqueId(), c);
+        p.sendMessage(c.chat + "You will play on the " + c.displayName + " team");
+        // refresh the lobby hotbar item and the waiting nametag
+        BwPlayer bp = players.get(p.getUniqueId());
+        if (bp != null && (state == GameState.WAITING || state == GameState.STARTING)) {
+            giveLobbyItems(p);
+        }
+        updateWaitingNametag(p);
+    }
+
+    /**
+     * Waiting-lobby nametag: a player who picked a team shows that team's colour letter + team-coloured name
+     * (like the game does), a player who has not picked shows a plain white name. assignTeams fills the rest.
+     */
+    private void updateWaitingNametag(Player p) {
+        if (p == null || !p.isOnline()) return;
+        ScoreboardService sb = OpenHypixel.find(ScoreboardService.class);
+        if (sb == null) return;
+        TeamColor pref = preferred.get(p.getUniqueId());
+        try {
+            if (pref != null) sb.setNametag(p, pref.chat + pref.letter() + " ", "", pref.chat);
+            else sb.setNametag(p, "", "", ChatColor.WHITE);
+        } catch (Throwable ignored) {}
     }
 
     @Override
@@ -699,9 +771,18 @@ public final class BedwarsGame implements BedwarsView {
         Collections.shuffle(list);
         if (teams.isEmpty()) return;
         int used = Math.min(teams.size(), Math.max(1, (int) Math.ceil(list.size() / (double) type.teamSize)));
-        // Spread across used teams evenly (round-robin keeps teams balanced when not full).
+        // First pass: honour an explicit team preference (if that team still has room); the rest fill round-robin.
+        for (BwPlayer bp : list) {
+            if (bp.team != null) continue;
+            TeamColor pref = preferred.get(bp.player.getUniqueId());
+            if (pref == null) continue;
+            BwTeam t = byColor.get(pref);
+            if (t != null && t.members.size() < type.teamSize) { bp.team = t; t.members.add(bp.player); }
+        }
+        // Spread the rest across used teams evenly (round-robin keeps teams balanced when not full).
         int i = 0;
         for (BwPlayer bp : list) {
+            if (bp.team != null) continue;
             BwTeam t = null;
             for (int tries = 0; tries < used; tries++) {
                 BwTeam cand = teams.get((i + tries) % used);

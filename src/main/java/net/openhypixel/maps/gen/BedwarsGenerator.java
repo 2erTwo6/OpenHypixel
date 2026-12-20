@@ -331,7 +331,8 @@ public final class BedwarsGenerator {
     // =========================================================================================== waiting lobby
     private static void waitingLobby(GeneratedMap m, Theme t, int teams) {
         BlockCanvas c = m.canvas;
-        int wy = m.buildLimitY + 14;
+        // Open platform just above mid (not a glass box high above the map): players see the map and their teams.
+        int wy = TOP + 12;
         int half = 10;
         TeamColor[] colors = TeamColor.values();
         for (int x = -half; x <= half; x++)
@@ -350,11 +351,6 @@ public final class BedwarsGenerator {
                 c.set(x, wy - 1, z, t.floorTrim);
             }
         for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) c.set(sx * 6, wy, sz * 6, t.lamp);
-        for (int i = -half; i <= half; i++)
-            for (int y = 1; y <= 4; y++) {
-                c.set(i, wy + y, -half, t.glass); c.set(i, wy + y, half, t.glass);
-                c.set(-half, wy + y, i, t.glass); c.set(half, wy + y, i, t.glass);
-            }
         m.stand(MapKeys.WAITING_LOBBY, 0, wy + 1, 0, 0f);
         m.box("waiting.lobby.bounds", -half - 1, wy - 1, -half - 1, half + 1, wy + 5, half + 1);
         m.spawn = new double[]{0.5, wy + 1, 0.5, 0};

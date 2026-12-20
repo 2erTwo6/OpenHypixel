@@ -274,11 +274,10 @@ public final class LobbyMenus {
         });
         m.set(12, new ItemBuilder(Material.BOOKSHELF)
                 .name(ChatColor.GREEN + "Leaderboards")
-                .lore(ChatColor.GRAY + "Top players of Bed Wars / SkyWars", ChatColor.GRAY + "by wins or another stat.", "",
+                .lore(ChatColor.GRAY + "Top players of each game", ChatColor.GRAY + "by wins or another stat.", "",
                         ChatColor.YELLOW + "Click to view!").build(), new Menu.Click() {
             @Override public void click(Player pl, ClickType type) {
-                pl.closeInventory();
-                showTop(pl, "bw", "wins");
+                openLeaderboards(pl);
             }
         });
         m.set(14, new ItemBuilder(Material.IRON_SWORD)
@@ -386,10 +385,49 @@ public final class LobbyMenus {
         };
     }
 
+    /** Game selector for the leaderboard: pick Bed Wars, SkyWars or Duels, then the stat. */
+    private void openLeaderboards(Player p) {
+        Menu m = new Menu("Leaderboards", 2);
+        m.set(2, new ItemBuilder(Material.BED).name(ChatColor.GREEN + "Bed Wars")
+                .lore(ChatColor.GRAY + "Top Bed Wars players.", "", ChatColor.YELLOW + "Click!").build(),
+                new Menu.Click() { @Override public void click(Player pl, ClickType type) { openLeaderboardStats(pl, "bw"); } });
+        m.set(4, new ItemBuilder(Material.IRON_SWORD).name(ChatColor.GREEN + "SkyWars")
+                .lore(ChatColor.GRAY + "Top SkyWars players.", "", ChatColor.YELLOW + "Click!").build(),
+                new Menu.Click() { @Override public void click(Player pl, ClickType type) { openLeaderboardStats(pl, "sw"); } });
+        m.set(6, new ItemBuilder(Material.DIAMOND_SWORD).name(ChatColor.GREEN + "Duels")
+                .lore(ChatColor.GRAY + "Top Duels players.", "", ChatColor.YELLOW + "Click!").build(),
+                new Menu.Click() { @Override public void click(Player pl, ClickType type) { openLeaderboardStats(pl, "duels"); } });
+        m.open(p);
+    }
+
+    /** Stat selector for a game, then the leaderboard shows in chat. */
+    private void openLeaderboardStats(Player p, String game) {
+        Menu m = new Menu(gameName(game) + " Leaderboard", 2);
+        String[] stats = game.equals("bw") ? new String[]{"wins", "kills", "finalkills", "beds", "coins", "star"}
+                : game.equals("duels") ? new String[]{"wins", "kills", "deaths"}
+                : new String[]{"wins", "kills", "coins", "level"};
+        int slot = 2;
+        for (final String st : stats) {
+            m.set(slot, new ItemBuilder(Material.PAPER).name(ChatColor.GREEN + capitalize(st))
+                    .lore(ChatColor.GRAY + "Top players by " + st + ".", "", ChatColor.YELLOW + "Click!").build(),
+                    new Menu.Click() { @Override public void click(Player pl, ClickType type) { showTop(pl, game, st); } });
+            slot += 2;
+        }
+        m.open(p);
+    }
+
+    private static String gameName(String game) {
+        return game.equals("bw") ? "Bed Wars" : game.equals("duels") ? "Duels" : "SkyWars";
+    }
+
+    private static String capitalize(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
     private void showTop(Player p, String game, String stat) {
-        boolean bw = game.equalsIgnoreCase("bw");
+        p.closeInventory();
         java.util.List<String[]> top = core.profiles.leaderboard(game, stat, 10);
-        p.sendMessage(ChatColor.GOLD + (bw ? "Bed Wars" : "SkyWars") + " leaderboard - " + stat.toLowerCase());
+        p.sendMessage(ChatColor.GOLD + gameName(game) + " leaderboard - " + stat.toLowerCase());
         if (top.isEmpty()) { p.sendMessage(ChatColor.GRAY + "  no players yet"); return; }
         int i = 1;
         for (String[] e : top) {

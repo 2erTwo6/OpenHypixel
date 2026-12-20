@@ -331,7 +331,10 @@ final class GameListener implements Listener {
         if (bp == null) { e.setCancelled(true); return; }
         if (g.state == GameState.WAITING || g.state == GameState.STARTING) {
             e.setCancelled(true);
-            if (right && item != null && item.getType() == Material.BED) g.leaveToLobby(p, false);
+            if (right && item != null) {
+                if (item.getType() == Material.BED) g.openTeamSelect(p);
+                else if (item.getType() == Material.SLIME_BALL) g.leaveToLobby(p, false);
+            }
             return;
         }
         if (!bp.playing() || g.state != GameState.PLAYING) {
@@ -379,14 +382,13 @@ final class GameListener implements Listener {
                         }
                     }
                     if (a == Action.LEFT_CLICK_BLOCK) {
-                        // Left-clicking a chest is the deposit action: a held item goes into the team/ender chest,
-                        // an empty hand opens it. Stops the default digging so the chest is never mined.
+                        // Left-clicking a chest NEVER opens it: any held item is deposited into the team/ender
+                        // chest, an empty hand does nothing (only right-click opens). Stops the default dig so
+                        // the chest is never mined.
                         e.setCancelled(true);
                         e.setUseInteractedBlock(Event.Result.DENY);
-                        if (item != null && item.getType() != Material.AIR && item.getType() != Material.BED) {
+                        if (item != null && item.getType() != Material.AIR) {
                             depositHand(p, b, item);
-                        } else {
-                            openChest(p, b);
                         }
                     }
                     // Right-clicking a chest opens it normally (vanilla behaviour, no deposit).

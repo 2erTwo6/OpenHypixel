@@ -5,6 +5,7 @@
 package net.openhypixel.duels;
 
 import net.openhypixel.api.OpenHypixel;
+import net.openhypixel.api.core.ProfileService;
 import net.openhypixel.api.Module;
 import net.openhypixel.api.bot.Bot;
 import net.openhypixel.api.bot.BotService;
@@ -313,6 +314,9 @@ public final class DuelsModule implements Module, GameProvider, Listener, Comman
         if (e.getFinalDamage() >= victim.getHealth()) {
             e.setCancelled(true);
             Player killer = att != null ? att : recentAttacker(victim);
+            if (killer != null && !CoreUtil.isBot(killer)) {
+                try { OpenHypixel.find(ProfileService.class).recordDuelKill(killer); } catch (Throwable ignored) {}
+            }
             if (g.type == GameType.DUELS_BRIDGE) g.bridgeRespawn(victim, killer);
             else g.finish(g.opponent(victim), victim, "KILL");
         }

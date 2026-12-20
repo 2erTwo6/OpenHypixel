@@ -276,7 +276,9 @@ public final class TabListService implements Listener {
         if (want != null && want.startsWith("team:")) {
             try {
                 TeamColor c = TeamColor.valueOf(want.substring(5));
-                return c.chat + c.letter() + " " + c.chat + target.getName();
+                // Bed Wars tab: team colour letter + (real-player red star) + team-coloured name, like Hypixel.
+                String star = isHuman(target) ? org.bukkit.ChatColor.RED + "*" : "";
+                return c.chat + c.letter() + " " + c.chat + star + target.getName();
             } catch (Throwable t) { return target.getName(); }
         }
         if ("star".equals(want)) return starName(target);

@@ -91,7 +91,10 @@ public final class LeaderboardDisplay {
 
     private String gameFor(World w) {
         GameFamily f = core.lobby.familyOf(w);
-        return f == GameFamily.BEDWARS ? "bw" : (f == GameFamily.SKYWARS ? "sw" : game);
+        if (f == GameFamily.BEDWARS) return "bw";
+        if (f == GameFamily.SKYWARS) return "sw";
+        if (f == GameFamily.DUELS) return "duels";
+        return game;
     }
 
     private void refresh() {

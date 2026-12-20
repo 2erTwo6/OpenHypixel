@@ -114,6 +114,22 @@ public final class ProfileServiceImpl implements ProfileService, Listener {
         fireChange(p);
     }
 
+    @Override
+    public void recordDuelWin(Player p) {
+        if (p == null || CoreUtil.isBot(p) || !p.isOnline()) return;
+        ProfileData d = data(p);
+        d.duelsWins++;
+        d.addNetworkExp(150);
+    }
+
+    @Override
+    public void recordDuelKill(Player p) {
+        if (p == null || CoreUtil.isBot(p) || !p.isOnline()) return;
+        ProfileData d = data(p);
+        d.duelsKills++;
+        d.addNetworkExp(20);
+    }
+
     /** Red "* " marker for real players only; empty for bots. */
     public String realPrefix(Player p) {
         if (p == null || CoreUtil.isBot(p)) return "";
@@ -220,9 +236,9 @@ public final class ProfileServiceImpl implements ProfileService, Listener {
 
     /**
      * Top n players over every known profile (profiles.yml plus online humans) by a stat of a game.
-     * Game: "bw" or "sw". Stat (bw): wins (default), kills, finalkills, beds, coins, star.
-     * Stat (sw): wins (default), kills, coins, level. Returns [name, value] rows, highest first.
-     * Players with real-player matching off (they only play with bots) are excluded.
+     * Game: "bw", "sw" or "duels". Stat (bw): wins (default), kills, finalkills, beds, coins, star.
+     * Stat (sw): wins (default), kills, coins, level. Stat (duels): wins (default), kills, deaths.
+     * Returns [name, value] rows, highest first. Players with real-player matching off (only bots) are excluded.
      */
     public List<String[]> leaderboard(String game, String stat, int n) {
         java.util.Map<UUID, ProfileData> all = new java.util.HashMap<UUID, ProfileData>();
@@ -243,18 +259,20 @@ public final class ProfileServiceImpl implements ProfileService, Listener {
                 all.put(d.uuid, d); // online humans override disk with the latest values
             }
         }
-        final boolean bw = !"sw".equalsIgnoreCase(game);
+        final boolean bw = "bw".equalsIgnoreCase(game);
+        final boolean duels = "duels".equalsIgnoreCase(game);
         final String st = stat == null ? "wins" : stat.toLowerCase(java.util.Locale.ROOT);
         List<ProfileData> list = new java.util.ArrayList<ProfileData>(all.values());
         list.sort(new java.util.Comparator<ProfileData>() {
             @Override public int compare(ProfileData a, ProfileData b) {
+                if (duels) return Double.compare(duelsValue(b, st), duelsValue(a, st));
                 return Double.compare(value(b, bw, st), value(a, bw, st));
             }
         });
         List<String[]> out = new java.util.ArrayList<String[]>();
         for (int i = 0; i < Math.min(n, list.size()); i++) {
             ProfileData d = list.get(i);
-            long v = Math.round(value(d, bw, st));
+            long v = duels ? Math.round(duelsValue(d, st)) : Math.round(value(d, bw, st));
             out.add(new String[]{ d.name == null ? d.uuid.toString() : d.name, String.valueOf(v) });
         }
         return out;
@@ -277,6 +295,15 @@ public final class ProfileServiceImpl implements ProfileService, Listener {
                 case "level": case "score": return d.swLevel;
                 default: return d.swWins;
             }
+        }
+    }
+
+    /** Duels stat read: wins (default), kills, deaths. */
+    private static double duelsValue(ProfileData d, String stat) {
+        switch (stat) {
+            case "kills": return d.duelsKills;
+            case "deaths": return d.duelsDeaths;
+            default: return d.duelsWins;
         }
     }
 }

@@ -26,4 +26,10 @@ public interface ProfileService {
         Rank value = rank(p);
         return value != null && value != Rank.NONE;
     }
+
+    /** Record a real-player duel win (used by the Duels module; leaderboard reads it back). */
+    default void recordDuelWin(Player p) {}
+
+    /** Record a real-player duel kill (used by the Duels module; leaderboard reads it back). */
+    default void recordDuelKill(Player p) {}
 }

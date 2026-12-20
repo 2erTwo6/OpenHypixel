@@ -29,6 +29,8 @@ public final class ProfileData {
     public volatile int bwStar, bwExp, bwCoins, bwKills, bwFinalKills, bwWins, bwBedsBroken, bwLootChests;
     // SkyWars
     public volatile int swLevel, swExpProgressPct, swCoins, swSouls, swTokens, swKills, swWins;
+    // Duels
+    public volatile int duelsWins, duelsKills, duelsDeaths;
 
     public volatile boolean playersHidden = false;
     /** Allow this player to switch game modes / modify the world (anti-anti-grief override). Default false. */
@@ -66,6 +68,9 @@ public final class ProfileData {
         swCoins = (int) (swLevel * (2000 + r.nextInt(8000)) + r.nextInt(5000));
         swSouls = r.nextInt(100);
         swTokens = r.nextInt(25000);
+        duelsWins = (int) (lvl * (1.5 + r.nextDouble() * 6));
+        duelsKills = (int) (duelsWins * (1 + r.nextDouble() * 3) + r.nextInt(40));
+        duelsDeaths = (int) (duelsWins * (0.8 + r.nextDouble() * 1.2));
     }
 
     /** Add Bed Wars XP and roll over stars. */
@@ -110,6 +115,9 @@ public final class ProfileData {
         s.set("skywars.tokens", swTokens);
         s.set("skywars.kills", swKills);
         s.set("skywars.wins", swWins);
+        s.set("duels.wins", duelsWins);
+        s.set("duels.kills", duelsKills);
+        s.set("duels.deaths", duelsDeaths);
     }
 
     public void load(ConfigurationSection s) {
@@ -140,5 +148,8 @@ public final class ProfileData {
         swTokens = s.getInt("skywars.tokens", swTokens);
         swKills = s.getInt("skywars.kills", swKills);
         swWins = s.getInt("skywars.wins", swWins);
+        duelsWins = s.getInt("duels.wins", duelsWins);
+        duelsKills = s.getInt("duels.kills", duelsKills);
+        duelsDeaths = s.getInt("duels.deaths", duelsDeaths);
     }
 }
