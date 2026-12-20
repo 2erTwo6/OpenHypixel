@@ -176,9 +176,8 @@ public final class BedwarsGame implements BedwarsView {
         if (mid == null) mid = world.getSpawnLocation();
         waitingLobby = point(MapKeys.WAITING_LOBBY, true);
         if (waitingLobby == null) waitingLobby = mid.clone().add(0, 40, 0);
-        // Some imported maps put the waiting lobby in a glass cage far above mid (e.g. y=140 vs mid y=93).
-        // Put it on the mid platform next to the map instead of up in a cage.
-        if (waitingLobby.getY() > mid.getY() + 25) waitingLobby = mid.clone().add(0, 1, 0);
+        // The waiting lobby is the glass cage the map template defines (imported maps put it high above the
+        // map). Use it as-is: players wait in the glass cage, not on the mid platform.
         spectatorSpawn = point(MapKeys.SPECTATOR, true);
         if (spectatorSpawn == null) spectatorSpawn = mid.clone().add(0, 20, 0);
 
