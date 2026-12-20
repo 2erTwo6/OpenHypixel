@@ -3,6 +3,10 @@ package net.openhypixel.core.scoreboard;
 import net.minecraft.server.v1_8_R3.EntityPlayer;
 import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerInfo;
 import net.openhypixel.api.game.Game;
+import net.openhypixel.api.game.GameManager;
+import net.openhypixel.api.game.GameTeam;
+import net.openhypixel.api.game.TeamColor;
+import net.openhypixel.bedwars.BedwarsGame;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -190,7 +194,8 @@ public final class TabListService implements Listener {
                 continue;
             }
             present.add(o.getUniqueId());
-            String want = isHuman(o) ? "star" : "plain";
+            String team = teamColorOf(o);
+            String want = team != null ? "team:" + team : (isHuman(o) ? "star" : "plain");
             putViewer(viewer, o, seen, want, want);
         }
         // Lobby tab padding: fake names (no entities) so the lobby looks busy; real bots load only in games.
@@ -258,13 +263,38 @@ public final class TabListService implements Listener {
         seen.put(target.getUniqueId(), want);
         try {
             send(viewer, new PacketPlayOutPlayerInfo(PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER, ep(target)));
-            if ("star".equals(want)) {
-                String name = starName(target);
-                if (name != null) sendUpdateDisplay(viewer, target, name);
-            } else if ("plain".equals(want)) {
-                sendUpdateDisplay(viewer, target, target.getName());
+            String disp = displayFor(target, want);
+            if (disp != null) sendUpdateDisplay(viewer, target, disp);
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * The tab display name for a target. Bed Wars participants show their team colour letter + name coloured by
+     * the team (e.g. red team "§cR §cName"), like Hypixel's tab. Everyone else keeps the star/plain name.
+     */
+    private String displayFor(Player target, String want) {
+        if (want != null && want.startsWith("team:")) {
+            try {
+                TeamColor c = TeamColor.valueOf(want.substring(5));
+                return c.chat + c.letter() + " " + c.chat + target.getName();
+            } catch (Throwable t) { return target.getName(); }
+        }
+        if ("star".equals(want)) return starName(target);
+        return target.getName(); // plain
+    }
+
+    /** The TeamColor name of a Bed Wars participant (the game assigned them a team), else null. */
+    private static String teamColorOf(Player p) {
+        try {
+            GameManager gm = net.openhypixel.api.OpenHypixel.find(GameManager.class);
+            if (gm == null) return null;
+            Game g = gm.gameOf(p);
+            if (g instanceof BedwarsGame) {
+                GameTeam t = ((BedwarsGame) g).teamOf(p);
+                if (t != null && t.color() != null) return t.color().name();
             }
         } catch (Throwable ignored) {}
+        return null;
     }
 
     private static EntityPlayer ep(Player p) {
