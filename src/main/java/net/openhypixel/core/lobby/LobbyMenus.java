@@ -290,6 +290,20 @@ public final class LobbyMenus {
                 openAnticheat(pl);
             }
         });
+        m.set(16, new ItemBuilder(Material.ANVIL)
+                .name(ChatColor.GREEN + "Allow Modify")
+                .lore(allowModifyLore(p))
+                .lore("", ChatColor.YELLOW + "Click to toggle!").build(), new Menu.Click() {
+            @Override public void click(Player pl, ClickType type) {
+                boolean on = !core.profiles.allowModify(pl);
+                core.profiles.setAllowModify(pl, on);
+                pl.sendMessage(on
+                        ? ChatColor.GREEN + "Allow Modify: ON. You may switch game modes / modify the world."
+                        : ChatColor.RED + "Allow Modify: OFF. Game-mode switching and world editing are blocked.");
+                pl.playSound(pl.getLocation(), Sound.CLICK, 1f, 1f);
+                openSettings(pl);
+            }
+        });
         close(m, 31);
         m.open(p);
         click(p);
@@ -339,6 +353,18 @@ public final class LobbyMenus {
         close(m, 31);
         m.open(p);
         click(p);
+    }
+
+    private String[] allowModifyLore(Player p) {
+        boolean on = core.profiles.allowModify(p);
+        return new String[]{
+                ChatColor.GRAY + "Allow switching game mode and",
+                ChatColor.GRAY + "modifying the world (creative etc.).",
+                ChatColor.GRAY + "Off by default to stop griefing.",
+                "",
+                ChatColor.GREEN + "Current: " + (on ? ChatColor.GREEN + "ON" : ChatColor.RED + "OFF"),
+                ChatColor.GRAY + "Persists per player."
+        };
     }
 
     private String[] matchLore(Player p) {

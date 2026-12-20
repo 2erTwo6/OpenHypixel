@@ -205,6 +205,17 @@ public final class ProfileServiceImpl implements ProfileService, Listener {
         saveFile();
     }
 
+    /** This player's anti-grief override: true allows switching game modes / modifying the world. */
+    public boolean allowModify(Player p) { return data(p).allowModify; }
+
+    /** Set this player's anti-grief override and persist it. */
+    public void setAllowModify(Player p, boolean on) {
+        ProfileData d = data(p);
+        d.allowModify = on;
+        store(d);
+        saveFile();
+    }
+
     // ---- leaderboard ----
 
     /**

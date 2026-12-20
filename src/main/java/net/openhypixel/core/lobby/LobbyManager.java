@@ -8,6 +8,7 @@ import net.openhypixel.core.Core;
 import net.openhypixel.core.CoreUtil;
 import net.openhypixel.core.game.LobbyHooks;
 import net.openhypixel.core.profile.ProfileData;
+import net.openhypixel.pit.PitWorld;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Difficulty;
@@ -50,6 +51,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.weather.ThunderChangeEvent;
 import org.bukkit.event.weather.WeatherChangeEvent;
 import org.bukkit.inventory.ItemStack;
@@ -525,6 +527,13 @@ public final class LobbyManager implements LobbyHooks, Listener {
 
     private boolean lobbyWorldOnly(World w) { return isLobby(w) && core.games.gameByWorld(w) == null; }
 
+    /** Persistent worlds that must never be damaged by players or explosions: every lobby plus the Pit. */
+    private boolean protectedWorld(World w) {
+        if (w == null) return false;
+        if (core.games.gameByWorld(w) != null) return false; // game instances are per-match copies
+        return lobbyWorldOnly(w) || PitWorld.isPit(w);
+    }
+
     @EventHandler(priority = EventPriority.LOW)
     public void onSpawn(CreatureSpawnEvent e) {
         if (!lobbyWorldOnly(e.getLocation().getWorld())) return;
@@ -560,7 +569,25 @@ public final class LobbyManager implements LobbyHooks, Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onExplode(EntityExplodeEvent e) {
-        if (lobbyWorldOnly(e.getLocation().getWorld())) { e.blockList().clear(); e.setCancelled(true); }
+        if (protectedWorld(e.getLocation().getWorld())) { e.blockList().clear(); e.setCancelled(true); }
+    }
+
+    /**
+     * Anti-grief / anti-anti-grief: by default nobody may switch to a creative/spectator game mode (that is how
+     * someone could fly, place lava or grief a persistent world). A player who opened "Allow Modify" in the
+     * Personal Settings book may switch modes for themselves; admins always can.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onGameMode(PlayerGameModeChangeEvent e) {
+        GameMode to = e.getNewGameMode();
+        if (to != GameMode.CREATIVE && to != GameMode.SPECTATOR) return; // survival/adventure are always fine
+        Player p = e.getPlayer();
+        if (p.isOp() || p.hasPermission("openhypixel.admin")) return;
+        ProfileData d = core.profiles.data(p);
+        if (d != null && d.allowModify) return;
+        e.setCancelled(true);
+        p.sendMessage(ChatColor.RED + "You can't switch game mode. "
+                + ChatColor.GRAY + "Enable 'Allow Modify' in the Personal Settings book to do this.");
     }
 
     @EventHandler(priority = EventPriority.LOW)
