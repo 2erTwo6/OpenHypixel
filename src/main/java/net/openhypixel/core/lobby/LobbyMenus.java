@@ -290,20 +290,22 @@ public final class LobbyMenus {
                 openAnticheat(pl);
             }
         });
-        m.set(16, new ItemBuilder(Material.ANVIL)
-                .name(ChatColor.GREEN + "Allow Modify")
-                .lore(allowModifyLore(p))
-                .lore("", ChatColor.YELLOW + "Click to toggle!").build(), new Menu.Click() {
-            @Override public void click(Player pl, ClickType type) {
-                boolean on = !core.profiles.allowModify(pl);
-                core.profiles.setAllowModify(pl, on);
-                pl.sendMessage(on
-                        ? ChatColor.GREEN + "Allow Modify: ON. You may switch game modes / modify the world."
-                        : ChatColor.RED + "Allow Modify: OFF. Game-mode switching and world editing are blocked.");
-                pl.playSound(pl.getLocation(), Sound.CLICK, 1f, 1f);
-                openSettings(pl);
-            }
-        });
+        if (p.isOp() || p.hasPermission("openhypixel.admin")) {
+            m.set(16, new ItemBuilder(Material.ANVIL)
+                    .name(ChatColor.GREEN + "Allow Modify")
+                    .lore(allowModifyLore(p))
+                    .lore("", ChatColor.YELLOW + "Click to toggle!").build(), new Menu.Click() {
+                @Override public void click(Player pl, ClickType type) {
+                    boolean on = !core.profiles.allowModify(pl);
+                    core.profiles.setAllowModify(pl, on);
+                    pl.sendMessage(on
+                            ? ChatColor.GREEN + "Allow Modify: ON. You may switch game modes / modify the world."
+                            : ChatColor.RED + "Allow Modify: OFF. Game-mode switching and world editing are blocked.");
+                    pl.playSound(pl.getLocation(), Sound.CLICK, 1f, 1f);
+                    openSettings(pl);
+                }
+            });
+        }
         close(m, 31);
         m.open(p);
         click(p);
@@ -316,25 +318,28 @@ public final class LobbyMenus {
             p.sendMessage(ChatColor.RED + "Anticheat is not available.");
             return;
         }
+        String current = ac.effectiveModeList(p);
         Menu m = new Menu("Anticheat Profile", 4);
         String[] ids = {"hypixel2026", "openhypixel", "hypixel2020", "vanilla-edit", "vanilla", "custom", "nopp", "none"};
         String[] names = {"Hypixel2026", "OpenHypixel", "Hypixel2020", "Vanilla (Edit)", "Vanilla", "Custom", "Nopp", "None"};
         String[] desc = {
-                "The strictest profile. Rebuilt 2026 checks:",
-                "HitBox, BackTrack, KillAura, GhostHand.",
-                "",
-                "The 2026 reference. Use in ACTest to test cheats.",
-                "",
-                "Your current setting: " + ac.effectiveModeList(p)};
+                "Strictest. Rebuilt 2026 checks:",
+                "The 2026 reference (full checks).",
+                "The 2020 Watchdog. Moderate checks.",
+                "Vanilla plus movement checks, editable.",
+                "Only basic movement checks.",
+                "Custom checks via /anticheat custom.",
+                "External Nopp anticheat (opt-in).",
+                "Anticheat off. Matched separately."};
         Material[] mats = {Material.DIAMOND_SWORD, Material.GOLD_SWORD, Material.IRON_SWORD, Material.WOOD_SWORD,
                 Material.WOOD, Material.CHEST, Material.NETHERRACK, Material.BARRIER};
         for (int i = 0; i < ids.length; i++) {
             final String id = ids[i];
             m.set(10 + i + (i >= 4 ? 2 : 0), new ItemBuilder(mats[i])
                     .name(ChatColor.GREEN + names[i])
-                    .lore(desc[i].replace("Your current setting: " + ac.effectiveModeList(p),
-                            ChatColor.GRAY + "Your current setting: " + ac.effectiveModeList(p)), "",
-                            ChatColor.YELLOW + "Click to select!").build(), new Menu.Click() {
+                    .lore(ChatColor.GRAY + desc[i], "",
+                            ChatColor.GRAY + "Your current setting: " + current,
+                            "", ChatColor.YELLOW + "Click to select!").build(), new Menu.Click() {
                 @Override public void click(Player pl, ClickType type) {
                     java.util.EnumSet<net.openhypixel.watchdog.AnticheatService.Mode> modes =
                             java.util.EnumSet.noneOf(net.openhypixel.watchdog.AnticheatService.Mode.class);
