@@ -2,6 +2,7 @@ package net.openhypixel.core.lobby;
 
 import net.openhypixel.api.game.GameFamily;
 import net.openhypixel.api.game.GameType;
+import net.openhypixel.api.OpenHypixel;
 import net.openhypixel.core.Core;
 import net.openhypixel.core.HypixelFormat;
 import net.openhypixel.core.gui.ItemBuilder;
@@ -137,23 +138,33 @@ public final class LobbyMenus {
             Menu m = new Menu("Play Duels", 4);
             mode(m, 10, GameType.DUELS_CLASSIC, new ItemBuilder(Material.IRON_SWORD), "Classic Duel", "Classic",
                     "A sword and bow duel in the ruined courtyard. Two players, one winner.");
-            mode(m, 12, GameType.DUELS_BOXING, new ItemBuilder(Material.WOOL, 1, 14), "Boxing Duel", "Boxing",
+            mode(m, 11, GameType.DUELS_BOXING, new ItemBuilder(Material.WOOL, 1, 14), "Boxing Duel", "Boxing",
                     "First to 100 hits wins in the ring. No items, just fists and quick feet.");
-            mode(m, 14, GameType.DUELS_NODEBUFF, new ItemBuilder(Material.NETHERRACK), "NoDebuff Duel", "NoDebuff",
+            mode(m, 12, GameType.DUELS_NODEBUFF, new ItemBuilder(Material.NETHERRACK), "NoDebuff Duel", "NoDebuff",
                     "Sword fight in the Nether keep. No potions, no projectiles.");
-            mode(m, 16, GameType.DUELS_BRIDGE, new ItemBuilder(Material.STAINED_CLAY), "Bridge Duel", "Bridge",
+            mode(m, 13, GameType.DUELS_BRIDGE, new ItemBuilder(Material.STAINED_CLAY), "Bridge Duel", "Bridge",
                     "Build across the void and score 5 goals in the enemy portal to win.");
-            mode(m, 18, GameType.DUELS_SUMO, new ItemBuilder(Material.QUARTZ_BLOCK), "Sumo Duel", "Sumo",
+            mode(m, 14, GameType.DUELS_SUMO, new ItemBuilder(Material.QUARTZ_BLOCK), "Sumo Duel", "Sumo",
                     "Fists only on a small ring. Knock the other player off the edge to win.");
-            mode(m, 20, GameType.DUELS_UHC, new ItemBuilder(Material.GOLDEN_APPLE), "UHC Duel", "UHC",
+            mode(m, 15, GameType.DUELS_UHC, new ItemBuilder(Material.GOLDEN_APPLE), "UHC Duel", "UHC",
                     "Enchanted diamond gear and no natural regeneration. Only golden apples heal.");
-            mode(m, 22, GameType.DUELS_BLITZ, new ItemBuilder(Material.CHEST), "Blitz Duel", "Blitz",
+            mode(m, 16, GameType.DUELS_BLITZ, new ItemBuilder(Material.CHEST), "Blitz Duel", "Blitz",
                     "A quick kit fight in the overgrown courtyard. No natural regeneration.");
-            mode(m, 24, GameType.DUELS_OP, new ItemBuilder(Material.DIAMOND_SWORD).glow(), "OP Duel", "OP",
+            mode(m, 19, GameType.DUELS_OP, new ItemBuilder(Material.DIAMOND_SWORD).glow(), "OP Duel", "OP",
                     "Maximum enchanted gear. Sharpness V, Protection IV and no natural regeneration.");
-            mode(m, 26, GameType.DUELS_FIST, new ItemBuilder(Material.WOOD), "Fist Duel", "Fist",
+            mode(m, 20, GameType.DUELS_FIST, new ItemBuilder(Material.WOOD), "Fist Duel", "Fist",
                     "Punches only on the wooden yard. Natural regeneration is on.");
-            close(m, 31);
+            mode(m, 21, GameType.DUELS_ARENA, new ItemBuilder(Material.SANDSTONE), "Arena Duel", "Arena",
+                    "Sword, bow and rod in the sandy colosseum. No natural regeneration.");
+            mode(m, 22, GameType.DUELS_BOW, new ItemBuilder(Material.BOW), "Bow Duel", "Bow",
+                    "Bows only on the archery range. No armor, no natural regeneration.");
+            mode(m, 23, GameType.DUELS_COMBO, new ItemBuilder(Material.STICK).glow(), "Combo Duel", "Combo",
+                    "Knockback sword and speed on a small ring. Combo your opponent off. No natural regeneration.");
+            mode(m, 24, GameType.DUELS_PARKOUR, new ItemBuilder(Material.GOLD_BLOCK), "Parkour Duel", "Parkour",
+                    "Race across the floating course to the gold pad. Falling off the course loses.");
+            mode(m, 25, GameType.DUELS_TNT, new ItemBuilder(Material.TNT), "TNT Duel", "TNT",
+                    "Blow your opponent up in the stone pit. No natural regeneration.");
+            close(m, 35);
             m.open(p);
         } else {
             Menu m = new Menu("Play SkyWars", 4);
@@ -270,6 +281,61 @@ public final class LobbyMenus {
                 showTop(pl, "bw", "wins");
             }
         });
+        m.set(14, new ItemBuilder(Material.IRON_SWORD)
+                .name(ChatColor.GREEN + "Anticheat Profile")
+                .lore(ChatColor.GRAY + "Which Watchdog profile you", ChatColor.GRAY + "play under (lobby only).", "",
+                        ChatColor.GRAY + "Matching keeps players on the", ChatColor.GRAY + "same profile together.",
+                        "", ChatColor.YELLOW + "Click to choose!").build(), new Menu.Click() {
+            @Override public void click(Player pl, ClickType type) {
+                openAnticheat(pl);
+            }
+        });
+        close(m, 31);
+        m.open(p);
+        click(p);
+    }
+
+    /** Lobby anticheat-profile picker: one click sets the player's personal mode (persisted), lobby only. */
+    public void openAnticheat(Player p) {
+        net.openhypixel.watchdog.AnticheatService ac = OpenHypixel.find(net.openhypixel.watchdog.AnticheatService.class);
+        if (ac == null) {
+            p.sendMessage(ChatColor.RED + "Anticheat is not available.");
+            return;
+        }
+        Menu m = new Menu("Anticheat Profile", 4);
+        String[] ids = {"hypixel2026", "openhypixel", "hypixel2020", "vanilla-edit", "vanilla", "custom", "nopp", "none"};
+        String[] names = {"Hypixel2026", "OpenHypixel", "Hypixel2020", "Vanilla (Edit)", "Vanilla", "Custom", "Nopp", "None"};
+        String[] desc = {
+                "The strictest profile. Rebuilt 2026 checks:",
+                "HitBox, BackTrack, KillAura, GhostHand.",
+                "",
+                "The 2026 reference. Use in ACTest to test cheats.",
+                "",
+                "Your current setting: " + ac.effectiveModeList(p)};
+        Material[] mats = {Material.DIAMOND_SWORD, Material.GOLD_SWORD, Material.IRON_SWORD, Material.WOOD_SWORD,
+                Material.WOOD, Material.CHEST, Material.NETHERRACK, Material.BARRIER};
+        for (int i = 0; i < ids.length; i++) {
+            final String id = ids[i];
+            m.set(10 + i + (i >= 4 ? 2 : 0), new ItemBuilder(mats[i])
+                    .name(ChatColor.GREEN + names[i])
+                    .lore(desc[i].replace("Your current setting: " + ac.effectiveModeList(p),
+                            ChatColor.GRAY + "Your current setting: " + ac.effectiveModeList(p)), "",
+                            ChatColor.YELLOW + "Click to select!").build(), new Menu.Click() {
+                @Override public void click(Player pl, ClickType type) {
+                    java.util.EnumSet<net.openhypixel.watchdog.AnticheatService.Mode> modes =
+                            java.util.EnumSet.noneOf(net.openhypixel.watchdog.AnticheatService.Mode.class);
+                    net.openhypixel.watchdog.AnticheatService.Mode mode =
+                            net.openhypixel.watchdog.AnticheatService.Mode.parse(id);
+                    if (mode != null) modes.add(mode);
+                    ac.setPlayerModes(pl, modes);
+                    pl.sendMessage(ChatColor.GREEN + "Anticheat profile set to " + id + ". "
+                            + ChatColor.GRAY + "Matching will place you with players on the same profile.");
+                    pl.playSound(pl.getLocation(), Sound.CLICK, 1f, 1f);
+                    pl.closeInventory();
+                    openAnticheat(pl);
+                }
+            });
+        }
         close(m, 31);
         m.open(p);
         click(p);

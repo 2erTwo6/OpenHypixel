@@ -125,6 +125,7 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
             if (!(sender instanceof Player)) { sender.sendMessage(P + ChatColor.RED + "Players only. Use /anticheat default <modes> for the server default."); return true; }
             if (!requireSwitch(sender)) return true;
             Player p = (Player) sender;
+            if (blockedInGame(p)) return true;
             ac.resetPlayer(p);
             sender.sendMessage(P + "Your personal anticheat setting was reset. Now using: " + ChatColor.GREEN + ac.effectiveModeList(p));
             return true;
@@ -135,11 +136,25 @@ public final class AnticheatCommand implements CommandExecutor, TabCompleter {
         }
         if (!requireSwitch(sender)) return true;
         Player p = (Player) sender;
+        if (blockedInGame(p)) return true;
         EnumSet<Mode> modes = parseModes(sender, join(args, 0));
         if (modes == null) return true;
         ac.setPlayerModes(p, modes);
         sender.sendMessage(P + "Your personal anticheat mode set to " + ChatColor.GREEN + join(modes)
                 + ChatColor.GRAY + " (personal setting; shared/per-game defaults still apply to others).");
+        return true;
+    }
+
+    /**
+     * The anticheat profile must be chosen in the lobby: inside a match it is frozen, so a player cannot switch to
+     * "none" (or any other profile) mid-fight to fly/cheat. A game counts as "in progress" while the player is in
+     * any running game instance (not the lobby worlds / anticheat test server).
+     */
+    private boolean blockedInGame(Player p) {
+        GameType gt = ac.currentGameType(p);
+        if (gt == null) return false;
+        p.sendMessage(P + ChatColor.RED + "You can only change your anticheat mode in the lobby, not during a game."
+                + ChatColor.GRAY + " Leave the game first, or an admin can change it via /anticheat player <you> <modes>.");
         return true;
     }
 

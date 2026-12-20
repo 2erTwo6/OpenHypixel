@@ -13,6 +13,7 @@ import net.openhypixel.api.game.events.GameKillEvent;
 import net.openhypixel.api.game.events.GameStateChangeEvent;
 import net.openhypixel.api.map.MapService;
 import net.openhypixel.api.map.MapTemplate;
+import net.openhypixel.api.watchdog.WatchdogService;
 import net.openhypixel.core.CoreConfig;
 import net.openhypixel.core.CoreUtil;
 import net.openhypixel.core.HypixelFormat;
@@ -155,11 +156,18 @@ public final class GameManagerImpl implements GameManager, Listener {
     }
 
     /** The fullest joinable game of a type (Hypixel fills the most populated lobby first). */
-    public Game findJoinable(GameType type) {
+    public Game findJoinable(GameType type) { return findJoinable(type, null); }
+
+    /**
+     * The fullest joinable game of a type whose players share at least one effective anticheat mode with the
+     * joining player (anticheat isolation). A null/empty joining set means "no isolation" (matches anyone).
+     */
+    public Game findJoinable(GameType type, Player joining) {
         Game best = null;
         int bestCount = -1;
         for (Game g : games.values()) {
             if (g.type() != type || !joinable(g)) continue;
+            if (joining != null && !sameAnticheatPool(g, joining)) continue;
             int c = g.players().size();
             if (c > bestCount) { best = g; bestCount = c; }
         }
@@ -170,7 +178,9 @@ public final class GameManagerImpl implements GameManager, Listener {
      * The fullest joinable game of a type that contains no real players. Used when real-player matching is off:
      * a human must never be placed into a game that already has another human in it.
      */
-    public Game findJoinableBotsOnly(GameType type) {
+    public Game findJoinableBotsOnly(GameType type) { return findJoinableBotsOnly(type, null); }
+
+    public Game findJoinableBotsOnly(GameType type, Player joining) {
         Game best = null;
         int bestCount = -1;
         for (Game g : games.values()) {
@@ -178,10 +188,33 @@ public final class GameManagerImpl implements GameManager, Listener {
             boolean human = false;
             for (Player p : g.players()) if (!CoreUtil.isBot(p)) { human = true; break; }
             if (human) continue;
+            if (joining != null && !sameAnticheatPool(g, joining)) continue;
             int c = g.players().size();
             if (c > bestCount) { best = g; bestCount = c; }
         }
         return best;
+    }
+
+    /**
+     * Anticheat isolation: the joining player's effective modes and the game's players' effective modes must
+     * intersect. When either side has no mode data (or the game is empty) the game is open to the joiner.
+     */
+    private boolean sameAnticheatPool(Game g, Player joining) {
+        WatchdogService ws = OpenHypixel.find(WatchdogService.class);
+        if (ws == null) return true;
+        java.util.Set<String> mine;
+        try { mine = ws.effectiveAnticheatModes(joining); } catch (Throwable t) { return true; }
+        if (mine == null || mine.isEmpty()) return true;
+        for (Player p : g.players()) {
+            if (CoreUtil.isBot(p)) continue; // bots adapt to the human's mode, never block
+            java.util.Set<String> theirs;
+            try { theirs = ws.effectiveAnticheatModes(p); } catch (Throwable t) { return true; }
+            if (theirs != null && !theirs.isEmpty()) {
+                for (String m : mine) if (theirs.contains(m)) return true;
+                return false; // a real player with disjoint modes blocks this game
+            }
+        }
+        return true;
     }
 
     @Override
@@ -239,7 +272,7 @@ public final class GameManagerImpl implements GameManager, Listener {
         }
         Set<String> tried = new HashSet<>();
         for (int attempt = 0; attempt < 3; attempt++) {
-            Game g = botsOnly ? findJoinableBotsOnly(type) : findJoinable(type);
+            Game g = botsOnly ? findJoinableBotsOnly(type, human ? player : null) : findJoinable(type, human ? player : null);
             if (g != null && tried.contains(g.id())) g = null;
             // bots only join games that already exist: a requeueing bot must not spin up a new bot-only game
             // (that would keep games running forever with nobody watching; background-games covers that case)

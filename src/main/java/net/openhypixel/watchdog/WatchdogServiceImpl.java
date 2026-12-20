@@ -146,6 +146,19 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
     public PositionTracker tracker() { return tracker; }
     public AnticheatService anticheat() { return anticheat; }
 
+    @Override
+    public java.util.Set<String> effectiveAnticheatModes(Player p) {
+        try {
+            java.util.EnumSet<AnticheatService.Mode> modes = anticheat.effectiveModes(p);
+            if (modes == null || modes.isEmpty()) return java.util.Collections.emptySet();
+            java.util.Set<String> out = new java.util.HashSet<String>();
+            for (AnticheatService.Mode m : modes) out.add(m.id());
+            return out;
+        } catch (Throwable t) {
+            return java.util.Collections.emptySet();
+        }
+    }
+
     /** True if the active anticheat mode should run this check for this player. */
     public boolean allowsCheck(Player p, CheckType check) {
         return anticheat == null || anticheat.allows(p, check);

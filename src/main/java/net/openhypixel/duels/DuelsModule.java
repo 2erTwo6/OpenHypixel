@@ -69,8 +69,10 @@ import java.util.UUID;
 public final class DuelsModule implements Module, GameProvider, Listener, CommandExecutor {
     static final GameType[] MODES = {GameType.DUELS_CLASSIC, GameType.DUELS_BOXING, GameType.DUELS_NODEBUFF,
             GameType.DUELS_BRIDGE, GameType.DUELS_SUMO, GameType.DUELS_UHC, GameType.DUELS_BLITZ,
-            GameType.DUELS_OP, GameType.DUELS_FIST};
-    static final String[] MODE_KEYS = {"classic", "boxing", "nodebuff", "bridge", "sumo", "uhc", "blitz", "op", "fist"};
+            GameType.DUELS_OP, GameType.DUELS_FIST, GameType.DUELS_ARENA, GameType.DUELS_BOW,
+            GameType.DUELS_COMBO, GameType.DUELS_PARKOUR, GameType.DUELS_TNT};
+    static final String[] MODE_KEYS = {"classic", "boxing", "nodebuff", "bridge", "sumo", "uhc", "blitz", "op", "fist",
+            "arena", "bow", "combo", "parkour", "tnt"};
 
     private JavaPlugin plugin;
     private final List<DuelGame> games = new ArrayList<>();
@@ -380,6 +382,12 @@ public final class DuelsModule implements Module, GameProvider, Listener, Comman
             }
             return;
         }
+        if (g.type == GameType.DUELS_PARKOUR) {
+            // first to touch the gold finish pad wins; falling off the course (void) already lost
+            if (g.state == GameState.PLAYING && !g.paused && g.arena.goals[0] != null && g.arena.goals[0].contains(to))
+                g.finish(p, g.opponent(p), "FINISH");
+            return;
+        }
         if (g.type != GameType.DUELS_BRIDGE || g.state != GameState.PLAYING) return;
         if (g.paused) {
             Location s = g.arena.spawn(side);
@@ -396,6 +404,17 @@ public final class DuelsModule implements Module, GameProvider, Listener, Comman
         if (g == null) return;
         Block b = e.getBlock();
         if (g.type == GameType.DUELS_CLASSIC && b.getType() == Material.FIRE && g.state == GameState.PLAYING) return;
+        // TNT Duel: a placed TNT block ignites right away (like the SkyWars TNT gadget) and is allowed during play.
+        if (g.type == GameType.DUELS_TNT && g.state == GameState.PLAYING && !g.paused) {
+            if (b.getType() == Material.TNT) {
+                g.placed.add(b);
+                g.igniteTnt(b, e.getPlayer());
+                log("DUELS_TNT_PLACE game=" + g.id() + " player=" + e.getPlayer().getName() + " at=" + b.getX() + "," + b.getY() + "," + b.getZ());
+            } else {
+                e.setCancelled(true);
+            }
+            return;
+        }
         boolean ok = g.type == GameType.DUELS_BRIDGE && g.state == GameState.PLAYING && !g.paused && g.side(e.getPlayer()) >= 0
                 && g.arena.build.contains(b) && !nearGoal(g, b);
         if (!ok) {

@@ -9,6 +9,7 @@ import net.openhypixel.api.game.GameState;
 import net.openhypixel.api.game.GameType;
 import net.openhypixel.bots.ai.brain.GameBrain;
 import net.openhypixel.bots.ai.combat.Combat;
+import net.openhypixel.bots.ai.inv.Inv;
 import net.openhypixel.bots.ai.motor.Motor;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -22,6 +23,7 @@ public final class DuelBrain extends GameBrain {
     private final DuelGame g;
     private long lastHurtTick = -1000;
     private boolean configured, defending;
+    private int tntCooldown = 40;
 
     DuelBrain(DuelGame g) { super(g); this.g = g; }
 
@@ -58,6 +60,11 @@ public final class DuelBrain extends GameBrain {
                 c.allowRod = false; c.allowBow = false; c.allowGapple = false;
                 c.items.allowPotions = false; c.items.allowLava = false; c.items.allowFire = false;
                 break;
+            case DUELS_TNT:
+                // TNT Duel: close combat plus primed TNT thrown at the opponent (no bow, no heals)
+                c.allowRod = false; c.allowBow = false; c.allowGapple = false;
+                c.items.allowPotions = false; c.items.allowLava = false; c.items.allowFire = false;
+                break;
             default:
                 c.allowRod = true; c.allowBow = true; c.allowGapple = false;
                 c.items.allowLava = false; c.items.allowFire = true;
@@ -79,6 +86,16 @@ public final class DuelBrain extends GameBrain {
         if (g.state != GameState.PLAYING || g.paused) { if (ctx.combat.engaged()) ctx.combat.disengage(); return; }
         Player opp = g.opponent(ctx.player);
         if (opp == null || !opp.isOnline() || opp.getWorld() != ctx.player.getWorld()) return;
+        if (g.type == GameType.DUELS_PARKOUR) {
+            // run the course to the gold finish pad instead of fighting
+            if (ctx.combat.engaged()) ctx.combat.disengage();
+            walk(g.arena.goals[0].center(g.world));
+            return;
+        }
+        if (g.type == GameType.DUELS_TNT) {
+            tnt(opp);
+            return;
+        }
         if (g.type != GameType.DUELS_BRIDGE) { fight(opp); return; }
         int side = g.side(ctx.player);
         if (side < 0) return;
@@ -96,6 +113,25 @@ public final class DuelBrain extends GameBrain {
         if (Math.abs(me.getX() - gx) > 3.5) target = new Location(g.world, gx - Math.signum(gx) * 3.0, DuelArena.FLOOR + 1, 1.5);
         else target = new Location(g.world, gx, DuelArena.FLOOR + 1, enemy.getZ());
         walk(target);
+    }
+
+    /** TNT Duel: keep melee pressure, and when the opponent is at a distance throw TNT at their feet. */
+    private void tnt(Player opp) {
+        double d = hd(ctx.pos(), opp.getLocation());
+        if (d > 4 && d < 18 && Inv.has(ctx.player, Inv.TNT) && --tntCooldown <= 0) {
+            tntCooldown = 70 + ctx.rng.nextInt(60);
+            // aim at the block one above the opponent's feet so the primed TNT drops onto them
+            Location at = opp.getLocation();
+            Location aim = new Location(g.world, at.getBlockX() + 0.5, at.getBlockY() + 1.5, at.getBlockZ() + 0.5);
+            if (ctx.motor.aimPoint(Motor.P_TASK, aim, AimIntent.NAVIGATE, 4.0)
+                    && Inv.equip(ctx.player, ctx.c, Inv.TNT, 1)
+                    && ctx.c.aimSettled()) {
+                ctx.c.rightClick();
+                g.log("DUELS_TNT_THROW game=" + g.id() + " bot=" + ctx.player.getName()
+                        + " at=" + at.getBlockX() + "," + (at.getBlockY() + 1) + "," + at.getBlockZ());
+            }
+        }
+        fight(opp);
     }
 
     private void fight(Player opp) {

@@ -34,6 +34,7 @@ public final class WatchdogModule implements Module {
         service = new WatchdogServiceImpl(plugin, config);
         service.start();
         OpenHypixel.register(WatchdogService.class, service);
+        OpenHypixel.register(AnticheatService.class, service.anticheat());
 
         router = new PacketRouter(service);
         // Order matters: block place/break consume their arm swings before fight sees them.

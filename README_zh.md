@@ -1,4 +1,4 @@
-# OpenHypixel 1.0.0.1.12
+# OpenHypixel 1.0.0.1.13
 
 [English](README.md) | **简体中文**
 
@@ -7,23 +7,10 @@
 OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixel2020) 与 [FSOracle/ProjectLegacy](https://github.com/FSOracle/ProjectLegacy) 构建，保留 2020 年的游戏复刻、1.8.8 虚拟客户端 Bot 与内置自研 Watchdog 反作弊（上游的 NoCheatPlus 有意不引入），并围绕配置化进行了重构：服务器品牌、地址、消息、玩家数量、Bot、地图、商店 GUI 和反作弊配置都可以在不修改代码的情况下调整。
 
 - **单个插件，无外部依赖。** 只需把 `OpenHypixel.jar` 放进 `plugins/`，在 Java 8 上启动 Paper 1.8.8 即可。不需要额外的反作弊、经济、权限或优化插件。
-- **内置 Bed Wars、SkyWars 与 Duels 地图。** `maps/` 目录包含 Bed Wars 单挑、双人、3v3v3v3、4v4v4v4 以及 SkyWars 单人和团队地图；九个 Duels 竞技场（Classic、Boxing、NoDebuff、Bridge、Sumo、UHC、Blitz、OP、Fist）在启动时烘焙成地图模板，对局只需复制世界。Pit 世界与所有大厅世界在首次启动时自动生成。
+- **内置 Bed Wars、SkyWars 与 Duels 地图。** `maps/` 目录包含 Bed Wars 单挑、双人、3v3v3v3、4v4v4v4 以及 SkyWars 单人和团队地图；十四个 Duels 竞技场（Classic、Boxing、NoDebuff、Bridge、Sumo、UHC、Blitz、OP、Fist、Arena、Bow、Combo、Parkour、TNT）在启动时烘焙成地图模板，对局只需复制世界。Pit 世界与所有大厅世界在首次启动时自动生成。
 - **拟人化 Bot。** 每个 Bot 都是模拟的 1.8.8 服务端客户端，拥有独立的瞄准、CPS、搭桥、搜刮、聊天行为和可选的作弊配置。
 
 > 本项目与 Hypixel Inc. 及 Mojang AB 无关。Hypixel、Minecraft 及相关名称归各自权利人所有。
-
-## 最佳的 Hypixel 2020 还原
-
-OpenHypixel 是 **Hypixel 2020 夏季版 Bed Wars / SkyWars / Duels / Pit 的最佳还原**。与两个上游对比：
-
-| | `discursion/hypixel2020`（上游） | `FSOracle/ProjectLegacy`（上游） | `848488489-ff/OpenHypixel`（本项目） |
-|---|---|---|---|
-| **玩法** | Bed Wars、SkyWars。 | Bed Wars、SkyWars、Duels、Pit、好友/队伍。 | **Bed Wars、SkyWars、Duels、Pit、好友/队伍**（两个上游的玩法都有）。 |
-| **反作弊** | 固定为 Hypixel2020 配置，**不可调**。 | 捆绑 **NoCheatPlus**（第三方，非其自研）。 | **自研 Watchdog，可按玩家配置**，可选的按玩法覆盖——`none`、`vanilla`、`vanilla-edit`、`hypixel2020`、`openhypixel`、`hypixel2026`、`custom`、可选外部 `nopp`。不引入 NCP。 |
-| **反作弊排行榜** | 无。 | 无。 | **两套机制可配置**（`anticheat.leaderboard`）：`multiplier`（单一加权总榜）或 `separate`（每个反作弊一个榜），通过 `/wd top [mode]` 与 `/wd resetleaderboard [mode]`。 |
-| **真人匹配** | 未分离。 | 未分离。 | **分离**：`matchRealPlayers` / `findJoinableBotsOnly` 将真人局与纯 Bot 局分开，纯 Bot 玩家不计入统计榜。 |
-| **反作弊测试服务器** | 无。 | 无。 | **主菜单里的一个玩法** —— 独立世界，可试着作弊看 Watchdog 是否抓住。 |
-| **体验** | 糟糕：只有一种反作弊，无法测试某个配置对作弊者的效果。 | 第三方反作弊，非自托管。 | **很好**：自选配置、在 ACTest 服务器验证、按玩家保存的设置。 |
 
 ## 功能特性
 
@@ -37,7 +24,7 @@ OpenHypixel 是 **Hypixel 2020 夏季版 Bed Wars / SkyWars / Duels / Pit 的最
 
 ### Duels
 
-九个 1v1 模式——**Classic、Boxing、NoDebuff、Bridge、Sumo、UHC、Blitz、OP、Fist**——各有独立代码生成的竞技场（废墟庭院、拳击台、下界要塞、搭桥岛屿、石英道场、草地、苔藓庭院、黑曜石神殿、木台）。竞技场在**启动时预烘焙成地图模板**，对局只需复制世界文件夹，而不是每局重建方块。对局支持 Bot（`/duels bots <mode> on|off`）、5 秒倒计时、击杀/弃权/掉出判胜；Bridge 额外支持搭桥、进球得分和回合间方块还原。UHC、Blitz、OP 决斗**无自然回血**（仅金苹果回血）。对局结束后玩家回到 **Duels 大厅**继续排队。
+十四个 1v1 模式——**Classic、Boxing、NoDebuff、Bridge、Sumo、UHC、Blitz、OP、Fist、Arena、Bow、Combo、Parkour、TNT**——各有独立代码生成的竞技场（废墟庭院、拳击台、下界要塞、搭桥岛屿、石英道场、草地、苔藓庭院、黑曜石神殿、木台、沙岩斗兽场、射箭场、连击环、浮空跑酷道、石制 TNT 坑）。竞技场在**启动时预烘焙成地图模板**，对局只需复制世界文件夹，而不是每局重建方块。对局支持 Bot（`/duels bots <mode> on|off`）、5 秒倒计时、击杀/弃权/掉出判胜；Bridge 额外支持搭桥、进球得分和回合间方块还原。UHC、Blitz、OP、Arena、Bow、Combo、TNT 决斗**无自然回血**（仅金苹果回血）；Parkour 是抢先抵达金台的竞速，Fist/Sumo 为击出擂台。对局结束后玩家回到 **Duels 大厅**继续排队。
 
 ### The Pit
 

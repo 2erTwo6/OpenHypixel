@@ -18,7 +18,12 @@ public enum GameType {
     DUELS_UHC(GameFamily.DUELS, "duels_uhc_duel", "UHC Duel", 1, 2),
     DUELS_BLITZ(GameFamily.DUELS, "duels_blitz_duel", "Blitz Duel", 1, 2),
     DUELS_OP(GameFamily.DUELS, "duels_op_duel", "OP Duel", 1, 2),
-    DUELS_FIST(GameFamily.DUELS, "duels_fist_duel", "Fist Duel", 1, 2);
+    DUELS_FIST(GameFamily.DUELS, "duels_fist_duel", "Fist Duel", 1, 2),
+    DUELS_ARENA(GameFamily.DUELS, "duels_arena_duel", "Arena Duel", 1, 2),
+    DUELS_BOW(GameFamily.DUELS, "duels_bow_duel", "Bow Duel", 1, 2),
+    DUELS_COMBO(GameFamily.DUELS, "duels_combo_duel", "Combo Duel", 1, 2),
+    DUELS_PARKOUR(GameFamily.DUELS, "duels_parkour_duel", "Parkour Duel", 1, 2),
+    DUELS_TNT(GameFamily.DUELS, "duels_tnt_duel", "TNT Duel", 1, 2);
 
     public final GameFamily family;
     private final String id;

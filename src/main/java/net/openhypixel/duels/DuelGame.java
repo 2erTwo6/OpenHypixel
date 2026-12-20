@@ -28,9 +28,11 @@ import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -65,6 +67,20 @@ final class DuelGame implements Game, HumanPriorityGame {
     boolean paused;
     final Set<Block> placed = new HashSet<>();
 
+    /** TNT Duel gadget: a placed TNT block is removed and primed as a falling entity with a short fuse. */
+    void igniteTnt(final Block b, final Player owner) {
+        Bukkit.getScheduler().runTask(module.plugin(), new Runnable() {
+            @Override public void run() {
+                if (b.getType() != Material.TNT) return;
+                b.setType(Material.AIR);
+                TNTPrimed t = b.getWorld().spawn(b.getLocation().add(0.5, 0, 0.5), TNTPrimed.class);
+                t.setFuseTicks(52);
+                t.setIsIncendiary(false);
+                b.getWorld().playSound(b.getLocation(), Sound.FUSE, 1f, 1f);
+            }
+        });
+    }
+
     DuelGame(DuelsModule module, GameType type, String id, MapTemplate template) {
         this.module = module; this.type = type; this.id = id;
         if (template == null) throw new IllegalArgumentException("duels match requires a baked arena template");
@@ -74,7 +90,8 @@ final class DuelGame implements Game, HumanPriorityGame {
         world = template.createInstance(leaf);
         if (world == null) throw new IllegalStateException("could not create duel world " + name);
         boolean regen = type == GameType.DUELS_BRIDGE || type == GameType.DUELS_BOXING
-                || type == GameType.DUELS_SUMO || type == GameType.DUELS_FIST; // UHC/Blitz/OP/Classic/NoDebuff: no natural regen
+                || type == GameType.DUELS_SUMO || type == GameType.DUELS_FIST || type == GameType.DUELS_PARKOUR;
+        // UHC/Blitz/OP/Arena/Bow/Combo/TNT/Classic/NoDebuff: no natural regen
         world.setGameRuleValue("naturalRegeneration", String.valueOf(regen));
         world.setGameRuleValue("doTileDrops", "false");
         arena = new DuelArena(world, type);
@@ -238,6 +255,11 @@ final class DuelGame implements Game, HumanPriorityGame {
             case DUELS_BLITZ: return ChatColor.GREEN + "" + ChatColor.BOLD + "BLITZ DUEL";
             case DUELS_OP: return ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "OP DUEL";
             case DUELS_FIST: return ChatColor.DARK_GRAY + "" + ChatColor.BOLD + "FIST DUEL";
+            case DUELS_ARENA: return ChatColor.GOLD + "" + ChatColor.BOLD + "ARENA DUEL";
+            case DUELS_BOW: return ChatColor.BLUE + "" + ChatColor.BOLD + "BOW DUEL";
+            case DUELS_COMBO: return ChatColor.DARK_AQUA + "" + ChatColor.BOLD + "COMBO DUEL";
+            case DUELS_PARKOUR: return ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "PARKOUR DUEL";
+            case DUELS_TNT: return ChatColor.RED + "" + ChatColor.BOLD + "TNT DUEL";
             default: return ChatColor.YELLOW + "" + ChatColor.BOLD + "CLASSIC DUEL";
         }
     }
@@ -259,7 +281,17 @@ final class DuelGame implements Game, HumanPriorityGame {
         } else if (type == GameType.DUELS_SUMO || type == GameType.DUELS_FIST) {
             l.add("");
             l.add(ChatColor.GRAY + "Knock your opponent off the arena to win.");
-        } else if (type == GameType.DUELS_UHC || type == GameType.DUELS_OP || type == GameType.DUELS_BLITZ) {
+        } else if (type == GameType.DUELS_PARKOUR) {
+            l.add("");
+            l.add(ChatColor.GRAY + "Race to the gold platform. Falling off the course loses.");
+        } else if (type == GameType.DUELS_BOW) {
+            l.add("");
+            l.add(ChatColor.GRAY + "Bows only. First to a kill wins. No natural regeneration.");
+        } else if (type == GameType.DUELS_COMBO) {
+            l.add("");
+            l.add(ChatColor.GRAY + "Combo your opponent off the ring. No natural regeneration.");
+        } else if (type == GameType.DUELS_ARENA || type == GameType.DUELS_OP || type == GameType.DUELS_BLITZ
+                || type == GameType.DUELS_UHC || type == GameType.DUELS_TNT) {
             l.add("");
             l.add(ChatColor.GRAY + "First to a kill wins. No natural regeneration.");
         } else {

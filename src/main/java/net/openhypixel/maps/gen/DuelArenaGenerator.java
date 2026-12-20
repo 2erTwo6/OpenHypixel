@@ -49,6 +49,11 @@ public final class DuelArenaGenerator {
             case DUELS_BLITZ: return "blitz";
             case DUELS_OP: return "op";
             case DUELS_FIST: return "fist";
+            case DUELS_ARENA: return "arena";
+            case DUELS_BOW: return "bow";
+            case DUELS_COMBO: return "combo";
+            case DUELS_PARKOUR: return "parkour";
+            case DUELS_TNT: return "tnt";
             default: return "classic";
         }
     }
@@ -81,6 +86,22 @@ public final class DuelArenaGenerator {
             case "fist":
                 return new Layout("The Yard", new double[][]{{-5.5, FLOOR + 1, 0.5, -90}, {6.5, FLOOR + 1, 0.5, 90}},
                         new int[2][], null, FLOOR - 4);
+            case "arena":
+                return new Layout("Colosseum", new double[][]{{-12.5, FLOOR + 1, 0.5, -90}, {13.5, FLOOR + 1, 0.5, 90}},
+                        new int[2][], null, FLOOR - 10);
+            case "bow":
+                return new Layout("Archery Range", new double[][]{{-14.5, FLOOR + 1, 0.5, -90}, {15.5, FLOOR + 1, 0.5, 90}},
+                        new int[2][], null, FLOOR - 10);
+            case "combo":
+                return new Layout("Combo Ring", new double[][]{{-5.5, FLOOR + 1, 0.5, -90}, {6.5, FLOOR + 1, 0.5, 90}},
+                        new int[2][], null, FLOOR - 6);
+            case "parkour":
+                // two start pads at x=-18, a straight course of floating platforms at z=0 to a shared gold finish pad
+                return new Layout("Parkour Course", new double[][]{{-18.5, FLOOR + 1, -2.5, -90}, {-18.5, FLOOR + 1, 2.5, -90}},
+                        new int[][]{{22, FLOOR - 1, -3, 25, FLOOR + 3, 3}, null}, null, FLOOR - 5);
+            case "tnt":
+                return new Layout("TNT Pit", new double[][]{{-8.5, FLOOR + 1, 0.5, -90}, {9.5, FLOOR + 1, 0.5, 90}},
+                        new int[2][], null, FLOOR - 10);
             default:
                 return new Layout("Ruins", new double[][]{{-10.5, FLOOR + 1, 0.5, -90}, {11.5, FLOOR + 1, 0.5, 90}},
                         new int[2][], null, FLOOR - 10);
@@ -112,6 +133,11 @@ public final class DuelArenaGenerator {
         if ("blitz".equals(mode)) { blitz(c, seed); return; }
         if ("op".equals(mode)) { op(c); return; }
         if ("fist".equals(mode)) { fist(c); return; }
+        if ("arena".equals(mode)) { arena(c, seed); return; }
+        if ("bow".equals(mode)) { bow(c, seed); return; }
+        if ("combo".equals(mode)) { combo(c); return; }
+        if ("parkour".equals(mode)) { parkour(c); return; }
+        if ("tnt".equals(mode)) { tnt(c); return; }
         classic(c, seed);
     }
 
@@ -294,6 +320,84 @@ public final class DuelArenaGenerator {
             set(c, x, FLOOR, z, edge ? Material.WOOL : Material.WOOD, edge ? 12 : 0);
             if (edge) for (int y = FLOOR + 1; y <= FLOOR + 1; y++) set(c, x, y, z, Material.WOOD_STEP, 0);
         }
+    }
+
+    /** Arena "Colosseum": an open sandy court with a low sandstone wall and corner pillars. */
+    private static void arena(BlockCanvas c, long seed) {
+        Random r = new Random(seed);
+        int R = 15;
+        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++) {
+            set(c, x, FLOOR - 1, z, Material.SANDSTONE);
+            double n = r.nextDouble();
+            set(c, x, FLOOR, z, n < 0.08 ? Material.GRAVEL : Material.SAND);
+            if (Math.abs(x) == R || Math.abs(z) == R)
+                for (int y = FLOOR + 1; y <= FLOOR + 3; y++) set(c, x, y, z, Material.SANDSTONE);
+        }
+        int[][] pillars = {{-10, -10}, {10, -10}, {-10, 10}, {10, 10}};
+        for (int[] p : pillars) for (int y = FLOOR + 4; y <= FLOOR + 6; y++) set(c, p[0], y, p[1], Material.SANDSTONE, 2);
+        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++)
+            if (Math.abs(x) == R || Math.abs(z) == R) set(c, x, FLOOR + 4, z, Material.BARRIER);
+    }
+
+    /** Bow "Archery Range": a long flat grass field with a few cover pillars; nothing blocks the sightlines. */
+    private static void bow(BlockCanvas c, long seed) {
+        Random r = new Random(seed);
+        int R = 18;
+        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++) {
+            set(c, x, FLOOR - 1, z, Material.DIRT);
+            set(c, x, FLOOR, z, r.nextDouble() < 0.05 ? Material.COBBLESTONE : Material.GRASS);
+        }
+        int[][] pillars = {{-8, -4}, {8, -4}, {-8, 4}, {8, 4}, {0, -8}, {0, 8}};
+        for (int[] p : pillars) for (int y = FLOOR + 1; y <= FLOOR + 3; y++) set(c, p[0], y, p[1], Material.LOG);
+        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++)
+            if (Math.abs(x) == R || Math.abs(z) == R) set(c, x, FLOOR + 4, z, Material.BARRIER);
+    }
+
+    /** Combo "Combo Ring": a small quartz ring like Sumo but with a low rim to bounce off; combo knockouts. */
+    private static void combo(BlockCanvas c) {
+        int R = 8;
+        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++) {
+            double d = Math.sqrt(x * x + z * z);
+            if (d > R + 0.3) continue;
+            set(c, x, FLOOR - 1, z, Material.COBBLESTONE);
+            set(c, x, FLOOR, z, Material.QUARTZ_BLOCK);
+            if (d > R - 1.2) for (int y = FLOOR + 1; y <= FLOOR + 1; y++) set(c, x, y, z, Material.QUARTZ_STAIRS, 0);
+        }
+    }
+
+    /**
+     * Parkour "Parkour Course": two start pads at x=-18, a straight lane of floating platforms (3 wide, 1-block gaps,
+     * small height steps) across the void to a gold finish pad at x=22 (goals[0] is the finish box). Falling off the
+     * course (below FLOOR-5) loses. The lane is straight at z=0 so bots can run it too.
+     */
+    private static void parkour(BlockCanvas c) {
+        // start pads
+        for (int z = -3; z <= -1; z++) { set(c, -18, FLOOR, z, Material.WOOL, 14); set(c, -19, FLOOR, z, Material.STAINED_CLAY, 14); }
+        for (int z = 1; z <= 3; z++) { set(c, -18, FLOOR, z, Material.WOOL, 11); set(c, -19, FLOOR, z, Material.STAINED_CLAY, 11); }
+        // straight course: platforms every 4 blocks at z=0, 3 wide, alternate a half-block step
+        for (int i = 0; i < 9; i++) {
+            int x = -14 + i * 4;
+            int y = FLOOR + (i % 2);
+            for (int dx = 0; dx < 3; dx++) for (int dz = -1; dz <= 1; dz++) set(c, x + dx, y, dz, Material.QUARTZ_BLOCK);
+        }
+        // finish pad
+        for (int x = 22; x <= 25; x++) for (int z = -3; z <= 3; z++) {
+            set(c, x, FLOOR, z, Material.GOLD_BLOCK);
+            set(c, x, FLOOR + 1, z, Material.GLASS);
+        }
+    }
+
+    /** TNT "TNT Pit": a flat stone court; you get TNT and a flint in your kit, no natural regeneration. */
+    private static void tnt(BlockCanvas c) {
+        int R = 12;
+        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++) {
+            set(c, x, FLOOR - 1, z, Material.STONE);
+            set(c, x, FLOOR, z, Material.SMOOTH_BRICK, 1);
+            if (Math.abs(x) == R || Math.abs(z) == R)
+                for (int y = FLOOR + 1; y <= FLOOR + 3; y++) set(c, x, y, z, Material.SMOOTH_BRICK);
+        }
+        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++)
+            if (Math.abs(x) == R || Math.abs(z) == R) set(c, x, FLOOR + 4, z, Material.BARRIER);
     }
 
     @SuppressWarnings("deprecation")

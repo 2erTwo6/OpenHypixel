@@ -138,6 +138,42 @@ final class DuelKits {
                 inv.setBoots(opArmor(Material.DIAMOND_BOOTS));
                 break;
             }
+            case DUELS_ARENA: {
+                inv.setItem(0, new ItemStack(Material.IRON_SWORD));
+                inv.setItem(1, new ItemStack(Material.BOW));
+                inv.setItem(2, new ItemStack(Material.FISHING_ROD));
+                inv.setItem(3, new ItemStack(Material.COOKED_BEEF, 8));
+                inv.setItem(8, new ItemStack(Material.ARROW, 12));
+                inv.setHelmet(new ItemStack(Material.IRON_HELMET));
+                inv.setChestplate(new ItemStack(Material.IRON_CHESTPLATE));
+                inv.setLeggings(new ItemStack(Material.IRON_LEGGINGS));
+                inv.setBoots(new ItemStack(Material.IRON_BOOTS));
+                break;
+            }
+            case DUELS_BOW: {
+                inv.setItem(0, new ItemStack(Material.BOW));
+                inv.setItem(8, new ItemStack(Material.ARROW, 64));
+                break;
+            }
+            case DUELS_COMBO: {
+                ItemStack sword = new ItemStack(Material.IRON_SWORD);
+                sword.addUnsafeEnchantment(Enchantment.KNOCKBACK, 2);
+                inv.setItem(0, sword);
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 1, false, false));
+                break;
+            }
+            case DUELS_PARKOUR: {
+                // fists only: the point is to run the course, not fight
+                break;
+            }
+            case DUELS_TNT: {
+                ItemStack flint = new ItemStack(Material.FLINT_AND_STEEL);
+                flint.setDurability((short) (Material.FLINT_AND_STEEL.getMaxDurability() - 30)); // 30 uses
+                inv.setItem(0, flint);
+                inv.setItem(1, new ItemStack(Material.TNT, 32));
+                inv.setItem(2, new ItemStack(Material.COOKED_BEEF, 8));
+                break;
+            }
             default: break;
         }
         inv.setHeldItemSlot(0);

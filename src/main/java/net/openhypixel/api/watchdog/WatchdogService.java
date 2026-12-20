@@ -27,4 +27,10 @@ public interface WatchdogService {
     void ban(Player p, String reasonCode);
     /** Total watchdog bans since boot, used in the "[WATCHDOG ANNOUNCEMENT]" broadcast. */
     int bansLast7Days();
+    /**
+     * The player's effective anticheat modes (lowercase ids, e.g. "openhypixel", "hypixel2026"). Used by matchmaking
+     * to keep players on different anticheat profiles in separate games: two players share a pool only when their
+     * mode sets intersect. Default: empty set (no isolation, everyone can match).
+     */
+    default java.util.Set<String> effectiveAnticheatModes(Player p) { return java.util.Collections.emptySet(); }
 }

@@ -813,7 +813,11 @@ public final class SkywarsGame implements SkywarsView {
         checkWin();
     }
 
-    /** Hypixel-style spectator: invisible to players, flying, with the spectator hotbar. */
+    /**
+     * Hypixel-style spectator: invisible to everyone, flying, no collision, spectator hotbar, sees all players.
+     * Uses per-viewer hidePlayer (not the INVISIBILITY potion, whose EntityMetadata broadcast leaks across worlds)
+     * so that leaving/requeuing always fully restores visibility.
+     */
     public void makeSpectator(Player p, boolean toSpawn) {
         UUID u = p.getUniqueId();
         p.closeInventory();
@@ -830,16 +834,30 @@ public final class SkywarsGame implements SkywarsView {
         p.setAllowFlight(true);
         p.setFlying(true);
         p.spigot().setCollidesWithEntities(false);
-        p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 0, false, false), true);
         if (toSpawn) p.teleport(spectatorSpawn);
         else p.teleport(p.getLocation().add(0, 0.5, 0));
         p.setFlying(true);
-        for (Player q : players()) {
-            if (q.equals(p)) continue;
-            if (alive.contains(q.getUniqueId())) q.hidePlayer(p);
-            else { q.showPlayer(p); p.showPlayer(q); }
-        }
+        applyVisibility(p);
         giveSpectatorItems(p);
+    }
+
+    /**
+     * Bring p's visibility to every online player into the correct state:
+     * - a spectator is hidden from everyone but can see everyone (incl. other worlds, harmless there);
+     * - an alive player is visible to everyone (undoes any hide left over from an earlier spectator state).
+     */
+    private void applyVisibility(Player p) {
+        boolean spectator = !alive.contains(p.getUniqueId());
+        for (Player q : Bukkit.getOnlinePlayers()) {
+            if (q.equals(p)) continue;
+            if (spectator) {
+                q.hidePlayer(p);
+                p.showPlayer(q);
+            } else {
+                q.showPlayer(p);
+                p.showPlayer(q);
+            }
+        }
     }
 
     /** Watchdog removed (banned) this player: Hypixel's in-game notice, silent elimination. */
@@ -897,7 +915,7 @@ public final class SkywarsGame implements SkywarsView {
                 .lore(ChatColor.GRAY + "Right-click to leave to the lobby!").build());
         inv.setHeldItemSlot(0);
         p.updateInventory();
-        for (Player q : players()) { q.showPlayer(p); p.showPlayer(q); }
+        applyVisibility(p);
     }
 
     /** Undo everything this game did to the player (visibility, effects, flight, name tag, sidebar). */

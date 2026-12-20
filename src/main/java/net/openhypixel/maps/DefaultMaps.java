@@ -85,6 +85,11 @@ public final class DefaultMaps {
         l.add(new Def("Blitz Duel", GameFamily.DUELS, 2, "plain", "blitz"));
         l.add(new Def("OP Duel", GameFamily.DUELS, 2, "plain", "op"));
         l.add(new Def("Fist Duel", GameFamily.DUELS, 2, "plain", "fist"));
+        l.add(new Def("Arena Duel", GameFamily.DUELS, 2, "plain", "arena"));
+        l.add(new Def("Bow Duel", GameFamily.DUELS, 2, "plain", "bow"));
+        l.add(new Def("Combo Duel", GameFamily.DUELS, 2, "plain", "combo"));
+        l.add(new Def("Parkour Duel", GameFamily.DUELS, 2, "plain", "parkour"));
+        l.add(new Def("TNT Duel", GameFamily.DUELS, 2, "plain", "tnt"));
         ALL = Collections.unmodifiableList(l);
     }
 
