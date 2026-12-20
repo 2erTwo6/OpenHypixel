@@ -320,8 +320,8 @@ public final class LobbyMenus {
         }
         String current = ac.effectiveModeList(p);
         Menu m = new Menu("Anticheat Profile", 4);
-        String[] ids = {"hypixel2026", "openhypixel", "hypixel2020", "vanilla-edit", "vanilla", "custom", "nopp", "none"};
-        String[] names = {"Hypixel2026", "OpenHypixel", "Hypixel2020", "Vanilla (Edit)", "Vanilla", "Custom", "Nopp", "None"};
+        String[] ids = {"hypixel2026", "openhypixel", "hypixel2020", "vanilla-edit", "vanilla", "custom", "none"};
+        String[] names = {"Hypixel2026", "OpenHypixel", "Hypixel2020", "Vanilla (Edit)", "Vanilla", "Custom", "None"};
         String[] desc = {
                 "Strictest. Rebuilt 2026 checks:",
                 "The 2026 reference (full checks).",
@@ -329,10 +329,9 @@ public final class LobbyMenus {
                 "Vanilla plus movement checks, editable.",
                 "Only basic movement checks.",
                 "Custom checks via /anticheat custom.",
-                "External Nopp anticheat (opt-in).",
                 "Anticheat off. Matched separately."};
         Material[] mats = {Material.DIAMOND_SWORD, Material.GOLD_SWORD, Material.IRON_SWORD, Material.WOOD_SWORD,
-                Material.WOOD, Material.CHEST, Material.NETHERRACK, Material.BARRIER};
+                Material.WOOD, Material.CHEST, Material.BARRIER};
         for (int i = 0; i < ids.length; i++) {
             final String id = ids[i];
             m.set(10 + i + (i >= 4 ? 2 : 0), new ItemBuilder(mats[i])

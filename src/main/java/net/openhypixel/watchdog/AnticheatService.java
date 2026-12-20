@@ -6,6 +6,7 @@ import net.openhypixel.api.game.GameManager;
 import net.openhypixel.api.game.GameType;
 import net.openhypixel.api.watchdog.CheckType;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -329,7 +330,15 @@ public final class AnticheatService {
     /** Set a player's personal setting (one setting, not split by lobby/game). */
     public boolean setPlayerModes(Player p, Collection<Mode> modes) {
         if (p == null) return false;
-        playerModes.put(p.getUniqueId(), sanitize(toSet(modes)));
+        EnumSet<Mode> set = sanitize(toSet(modes));
+        // The external nopp engine is not installed: never silently pick a profile that does nothing. This covers
+        // every entry point (command, menu, config reload) because all of them funnel through here.
+        if (set.contains(Mode.NOPP) && !net.openhypixel.bots.ai.util.CheatIntel.noppLoaded()) {
+            p.sendMessage(ChatColor.RED + "The nopp anticheat engine is not installed, so 'nopp' is unavailable. "
+                    + ChatColor.GRAY + "Pick another profile (e.g. openhypixel or hypixel2026).");
+            return false;
+        }
+        playerModes.put(p.getUniqueId(), set);
         savePlayers();
         syncNopp(p);
         return true;

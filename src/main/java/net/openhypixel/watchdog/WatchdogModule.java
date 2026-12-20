@@ -36,6 +36,14 @@ public final class WatchdogModule implements Module {
         OpenHypixel.register(WatchdogService.class, service);
         OpenHypixel.register(AnticheatService.class, service.anticheat());
 
+        // The 'nopp' profile needs an external Nopp engine (net.nopp.ac.Nopp) that is not shipped. Warn loudly
+        // (red ERROR, no crash) and hide the profile from the lobby menu so it is never offered as if it works.
+        if (!net.openhypixel.bots.ai.util.CheatIntel.noppLoaded()) {
+            plugin.getLogger().severe("[anticheat] The external Nopp anticheat engine (net.nopp.ac.Nopp) is NOT "
+                    + "installed, so the 'nopp' profile is disabled. The server keeps running; nopp is hidden "
+                    + "from the anticheat menu and /anticheat nopp is unavailable. Use any other profile.");
+        }
+
         router = new PacketRouter(service);
         // Order matters: block place/break consume their arm swings before fight sees them.
         BlockPlaceChecks.register(service, router, plugin);
