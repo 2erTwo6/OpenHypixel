@@ -49,6 +49,8 @@ commands:
   anticheat:
     description: View or switch your personal anticheat profile (multiple profiles can be combined)
     aliases: [ac]
+    permission: openhypixel.admin
+    permission-message: §cYou can change your anticheat profile from the Personal Settings book in the Game Menu.
   ping:
     description: Check your latency
     usage: /ping

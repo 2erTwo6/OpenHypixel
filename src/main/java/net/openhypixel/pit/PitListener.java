@@ -174,6 +174,13 @@ final class PitListener implements Listener {
     @EventHandler public void onBreak(BlockBreakEvent e) { if (m.inPit(e.getPlayer())) e.setCancelled(true); }
     @EventHandler public void onPlace(BlockPlaceEvent e) { if (m.inPit(e.getPlayer())) e.setCancelled(true); }
     @EventHandler public void onPickup(PlayerPickupItemEvent e) { if (m.inPit(e.getPlayer())) e.setCancelled(true); }
+    /** No lava/water in the Pit: a bucket dumped here would flood the map (BlockPlaceEvent does not cover buckets). */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBucketEmpty(PlayerBucketEmptyEvent e) {
+        if (!m.inPit(e.getPlayer())) return;
+        e.setCancelled(true);
+        e.getPlayer().sendMessage(ChatColor.RED + "You can't pour that in the Pit!");
+    }
 
     /** Falling out of the map (below VOID_Y) counts as a death; the last hitter gets the kill. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
