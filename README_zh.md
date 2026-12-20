@@ -1,26 +1,29 @@
-# OpenHypixel 1.0.0.1.11
+# OpenHypixel 1.0.0.1.12
 
 [English](README.md) | **简体中文**
 
-一个开源、全配置化的 **Bed Wars** 与 **SkyWars** 复刻项目，还原 2020 年夏季 Hypixel 的玩法，以单个插件的形式运行在 **Paper 1.8.8**（Java 8）上。
+一个开源、全配置化的 **Bed Wars**、**SkyWars**、**Duels** 与 **The Pit** 复刻项目，还原 2020 年夏季 Hypixel 的玩法，外加好友与队伍系统，以单个插件的形式运行在 **Paper 1.8.8**（Java 8）上。
 
-OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixel2020) 分支开发，保留 2020 年的游戏复刻、1.8.8 虚拟客户端 Bot 与内置 Watchdog 反作弊，并围绕配置化进行了重构：服务器品牌、地址、消息、玩家数量、Bot、地图、商店 GUI 和反作弊配置都可以在不修改代码的情况下调整。
+OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixel2020) 与 [FSOracle/ProjectLegacy](https://github.com/FSOracle/ProjectLegacy) 构建，保留 2020 年的游戏复刻、1.8.8 虚拟客户端 Bot 与内置自研 Watchdog 反作弊（上游的 NoCheatPlus 有意不引入），并围绕配置化进行了重构：服务器品牌、地址、消息、玩家数量、Bot、地图、商店 GUI 和反作弊配置都可以在不修改代码的情况下调整。
 
 - **单个插件，无外部依赖。** 只需把 `OpenHypixel.jar` 放进 `plugins/`，在 Java 8 上启动 Paper 1.8.8 即可。不需要额外的反作弊、经济、权限或优化插件。
-- **内置 20 张地图。** `maps/` 目录包含 Bed Wars 单挑、双人、3v3v3v3、4v4v4v4 以及 SkyWars 单人和团队地图。大厅世界会在首次启动时自动生成。
+- **内置 Bed Wars、SkyWars 与 Duels 地图。** `maps/` 目录包含 Bed Wars 单挑、双人、3v3v3v3、4v4v4v4 以及 SkyWars 单人和团队地图；九个 Duels 竞技场（Classic、Boxing、NoDebuff、Bridge、Sumo、UHC、Blitz、OP、Fist）在启动时烘焙成地图模板，对局只需复制世界。Pit 世界与所有大厅世界在首次启动时自动生成。
 - **拟人化 Bot。** 每个 Bot 都是模拟的 1.8.8 服务端客户端，拥有独立的瞄准、CPS、搭桥、搜刮、聊天行为和可选的作弊配置。
 
 > 本项目与 Hypixel Inc. 及 Mojang AB 无关。Hypixel、Minecraft 及相关名称归各自权利人所有。
 
 ## 最佳的 Hypixel 2020 还原
 
-OpenHypixel 是 **Hypixel 2020 夏季版 Bed Wars / SkyWars 的最佳还原**。与上游 `discursion/hypixel2020` 对比：
+OpenHypixel 是 **Hypixel 2020 夏季版 Bed Wars / SkyWars / Duels / Pit 的最佳还原**。与两个上游对比：
 
-| | `discursion/hypixel2020`（上游） | `848488489-ff/OpenHypixel`（本分支） |
-|---|---|---|
-| **反作弊** | 固定为 Hypixel2020 配置，**不可调**。 | **可按玩家配置**：一个共享默认（大厅 + 所有玩法），可选的按玩法覆盖——`none`、`vanilla`、`vanilla-edit`、`hypixel2020`、`openhypixel`、`hypixel2026`、`custom`，以及可选的**外部 nopp 反作弊集成**。 |
-| **反作弊测试服务器** | 无。 | **主菜单里的一个玩法** —— 独立世界，可试着作弊看 Watchdog 是否抓住。 |
-| **体验** | 糟糕：只有一种反作弊，无法测试某个配置对作弊者的效果。 | **很好**：自选配置、在 ACTest 服务器验证、按玩家保存的设置。 |
+| | `discursion/hypixel2020`（上游） | `FSOracle/ProjectLegacy`（上游） | `848488489-ff/OpenHypixel`（本项目） |
+|---|---|---|---|
+| **玩法** | Bed Wars、SkyWars。 | Bed Wars、SkyWars、Duels、Pit、好友/队伍。 | **Bed Wars、SkyWars、Duels、Pit、好友/队伍**（两个上游的玩法都有）。 |
+| **反作弊** | 固定为 Hypixel2020 配置，**不可调**。 | 捆绑 **NoCheatPlus**（第三方，非其自研）。 | **自研 Watchdog，可按玩家配置**，可选的按玩法覆盖——`none`、`vanilla`、`vanilla-edit`、`hypixel2020`、`openhypixel`、`hypixel2026`、`custom`、可选外部 `nopp`。不引入 NCP。 |
+| **反作弊排行榜** | 无。 | 无。 | **两套机制可配置**（`anticheat.leaderboard`）：`multiplier`（单一加权总榜）或 `separate`（每个反作弊一个榜），通过 `/wd top [mode]` 与 `/wd resetleaderboard [mode]`。 |
+| **真人匹配** | 未分离。 | 未分离。 | **分离**：`matchRealPlayers` / `findJoinableBotsOnly` 将真人局与纯 Bot 局分开，纯 Bot 玩家不计入统计榜。 |
+| **反作弊测试服务器** | 无。 | 无。 | **主菜单里的一个玩法** —— 独立世界，可试着作弊看 Watchdog 是否抓住。 |
+| **体验** | 糟糕：只有一种反作弊，无法测试某个配置对作弊者的效果。 | 第三方反作弊，非自托管。 | **很好**：自选配置、在 ACTest 服务器验证、按玩家保存的设置。 |
 
 ## 功能特性
 
@@ -31,6 +34,18 @@ OpenHypixel 是 **Hypixel 2020 夏季版 Bed Wars / SkyWars 的最佳还原**。
 ### SkyWars
 
 支持单人与团队、普通（Normal）与疯狂（Insane）模式。包含笼子、职业（Kits）、战利品表、补给（Refills）、末日/终局阶段以及观战。
+
+### Duels
+
+九个 1v1 模式——**Classic、Boxing、NoDebuff、Bridge、Sumo、UHC、Blitz、OP、Fist**——各有独立代码生成的竞技场（废墟庭院、拳击台、下界要塞、搭桥岛屿、石英道场、草地、苔藓庭院、黑曜石神殿、木台）。竞技场在**启动时预烘焙成地图模板**，对局只需复制世界文件夹，而不是每局重建方块。对局支持 Bot（`/duels bots <mode> on|off`）、5 秒倒计时、击杀/弃权/掉出判胜；Bridge 额外支持搭桥、进球得分和回合间方块还原。UHC、Blitz、OP 决斗**无自然回血**（仅金苹果回血）。对局结束后玩家回到 **Duels 大厅**继续排队。
+
+### The Pit
+
+一个持久化的生存 PvP 世界（`/pit`）：击杀玩家赚金币、升级、购买技能，冲击声望段位。统计（金币、XP、击杀、死亡）持久化在 SQLite 存储中；世界有所有权守卫并在首次启动时生成。
+
+### 好友与队伍
+
+`/friend`（别名 `/f`）：添加、接受、删除好友，查看在线状态，打开 `/f` 菜单。`/party`（别名 `/p`）：创建、邀请、踢出、解散队伍，`/pchat` 队伍聊天与队伍列表。`/chat` 切换聊天频道。
 
 ### Bot 与玩家数量
 
@@ -207,6 +222,11 @@ OpenHypixel 可以完全独立运行。如果你自行安装 **ViaVersion**，Op
 
 每个真人的战绩会持久化到 `plugins/OpenHypixel/profiles.yml`（Bed Wars 与 SkyWars 的胜场、击杀、最终击杀、破床、金币、星/等级）。`/lb <bw|sw> [stat]` 列出某游戏按胜场或其他统计的前 10 名；游戏菜单 →「个人设置」书里也能看到同一列表。**大厅排行榜**（`core.leaderboard-display`，默认开启）会把榜首显示在大厅出生点旁——用隐形盔甲架顶着悬浮名字，每分钟刷新一次。关闭真人匹配的玩家（只与 Bot 同场）会被排除，因此榜单只统计与真人对抗的对局。
 
+**反作弊排行榜**（`/wd top [mode]`、`/wd resetleaderboard [mode]`）把所有时间的违规记录在 `plugins/OpenHypixel/watchdog-scores.yml`，同时维护两套机制（`anticheat.leaderboard` 选择如何显示）：
+
+- `multiplier`（默认）——单一合并榜：每次违规按当时最强活动反作弊模式的倍率加权（vanilla 0×、vanilla-edit 0.3×、nopp 0.35×、hypixel2020 0.7×、hypixel2026 / openhypixel 1×），累加成一个 **total score**。
+- `separate`——每个反作弊模式一个榜；用 `/wd top <mode>` 查看，`/wd resetleaderboard <mode>` 清空某个榜。
+
 ### 反作弊命令
 
 个人设置（所有玩家可用；仅当 `anticheat.require-permission: true` 时需要 `openhypixel.anticheat` 权限）：
@@ -328,6 +348,6 @@ branding:
 
 ## 致谢与许可
 
-OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixel2020)（MIT License）开发，原始版权与许可声明保留在 [LICENSE-MIT](LICENSE-MIT) 中。
+OpenHypixel 基于 [discursion/hypixel2020](https://github.com/discursion/hypixel2020)（MIT License）开发，并额外从 [FSOracle/ProjectLegacy](https://github.com/FSOracle/ProjectLegacy)（MIT License，`Copyright (c) 2026 discursion`）移植了 Duels、The Pit、好友与 Party/Social 模块。每个移植文件都带有上游版权头，原始 MIT 版权与许可声明保留在 [LICENSE-MIT](LICENSE-MIT) 中；MIT 部分与本项目的 Unlicense 如何共存见 [LICENSE](LICENSE)。
 
 本项目自身代码与文档以 **The Unlicense** 发布至公有领域——见 [LICENSE](LICENSE)。`maps/` 下的世界文件由 Hypixel 建筑团队制作，不在上述许可范围内；Hypixel 的名称、商标、地图与游戏设计、Minecraft/Mojang 资源以及 Paper/Spigot 服务端同样不在覆盖范围内。

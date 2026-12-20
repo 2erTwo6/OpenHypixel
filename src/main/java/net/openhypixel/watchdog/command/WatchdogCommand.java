@@ -1,6 +1,7 @@
 package net.openhypixel.watchdog.command;
 
 import net.openhypixel.api.watchdog.CheckType;
+import net.openhypixel.watchdog.AnticheatService;
 import net.openhypixel.watchdog.WatchdogServiceImpl;
 import net.openhypixel.watchdog.framework.PlayerData;
 import net.openhypixel.watchdog.framework.Util;
@@ -130,13 +131,18 @@ public final class WatchdogCommand implements CommandExecutor, TabCompleter {
                         + "  ban-humans: " + ChatColor.WHITE + service.config().banHumans + ChatColor.GRAY
                         + "  exempt-admins: " + ChatColor.WHITE + service.config().exemptAdmins);
                 return true;
-            case "top":
-                top(sender);
+            case "top": {
+                AnticheatService.Mode mode = args.length > 1 ? AnticheatService.Mode.parse(args[1]) : null;
+                top(sender, mode);
                 return true;
-            case "resetleaderboard":
-                service.clearScores();
-                sender.sendMessage(P + "All-time violation leaderboard cleared.");
+            }
+            case "resetleaderboard": {
+                AnticheatService.Mode mode = args.length > 1 ? AnticheatService.Mode.parse(args[1]) : null;
+                service.clearScores(mode);
+                sender.sendMessage(P + (mode == null ? "All-time violation leaderboard cleared."
+                        : "Leaderboard for '" + mode.id() + "' cleared."));
                 return true;
+            }
             default:
                 help(sender);
                 return true;
@@ -155,13 +161,18 @@ public final class WatchdogCommand implements CommandExecutor, TabCompleter {
         s.sendMessage(ChatColor.YELLOW + "/wd reset <player>" + ChatColor.GRAY + " - clear violation levels");
         s.sendMessage(ChatColor.YELLOW + "/wd announce" + ChatColor.GRAY + " - broadcast the announcement now");
         s.sendMessage(ChatColor.YELLOW + "/wd info" + ChatColor.GRAY + " - status");
-        s.sendMessage(ChatColor.YELLOW + "/wd top" + ChatColor.GRAY + " - all-time violation leaderboard");
-        s.sendMessage(ChatColor.YELLOW + "/wd resetleaderboard" + ChatColor.GRAY + " - clear the leaderboard");
+        s.sendMessage(ChatColor.YELLOW + "/wd top [mode]" + ChatColor.GRAY + " - all-time violation leaderboard (per mode)");
+        s.sendMessage(ChatColor.YELLOW + "/wd resetleaderboard [mode]" + ChatColor.GRAY + " - clear the leaderboard");
     }
 
-    private void top(CommandSender s) {
-        List<String[]> top = service.topScores(10);
-        s.sendMessage(ChatColor.GOLD + "Watchdog violation leaderboard (all-time):");
+    private void top(CommandSender s, AnticheatService.Mode mode) {
+        List<String[]> top = service.topScores(mode, 10);
+        boolean separate = service.anticheat() != null && service.anticheat().leaderboardSeparate();
+        String title;
+        if (mode != null) title = "Watchdog violation leaderboard - " + mode.id() + " (all-time, x" + mode.multiplier() + "):";
+        else if (separate) title = "Watchdog violation leaderboard (all modes, weighted):";
+        else title = "Watchdog violation leaderboard (all-time, weighted):";
+        s.sendMessage(ChatColor.GOLD + title);
         if (top.isEmpty()) { s.sendMessage(ChatColor.GRAY + "  no violations recorded yet"); return; }
         int i = 1;
         for (String[] e : top) {
@@ -226,6 +237,10 @@ public final class WatchdogCommand implements CommandExecutor, TabCompleter {
             for (CheckType.Group g : CheckType.Group.values()) opts.add(g.name().toLowerCase());
             for (CheckType c : CheckType.values()) opts.add(c.name().toLowerCase());
             for (String o : opts) if (o.startsWith(args[2].toLowerCase())) out.add(o);
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("top") || args[0].equalsIgnoreCase("resetleaderboard"))) {
+            for (AnticheatService.Mode m : AnticheatService.Mode.values()) {
+                if (m.id().startsWith(args[1].toLowerCase())) out.add(m.id());
+            }
         }
         return out;
     }

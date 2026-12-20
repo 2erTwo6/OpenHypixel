@@ -1,6 +1,7 @@
 package net.openhypixel.maps;
 
 import net.openhypixel.api.game.GameFamily;
+import net.openhypixel.maps.gen.DuelArenaGenerator;
 import net.openhypixel.api.game.GameType;
 import net.openhypixel.api.map.MapService;
 import net.openhypixel.api.map.MapTemplate;
@@ -46,7 +47,7 @@ public final class MapServiceImpl implements MapService {
     private final Map<String, StoredMapTemplate> templates = new LinkedHashMap<String, StoredMapTemplate>();
     /** instance world name (lower case) -> template */
     final Map<String, StoredMapTemplate> instances = new ConcurrentHashMap<String, StoredMapTemplate>();
-    private World mainLobby, bedwarsLobby, skywarsLobby;
+    private World mainLobby, bedwarsLobby, skywarsLobby, duelsLobby;
     private volatile boolean ready;
 
     public MapServiceImpl(JavaPlugin plugin) {
@@ -165,7 +166,7 @@ public final class MapServiceImpl implements MapService {
     private boolean hasGroup(GameFamily family, int teams, String excluding) {
         for (StoredMapTemplate t : templates.values()) {
             if (t.family != family || !t.teamCounts.contains(teams)) continue;
-            if (t.generated && DefaultMaps.byName(t.name) != null) continue; // defaults never block other defaults
+            if (t.generated) continue; // our baked templates (current OR stale defaults) never block baking a default
             if (!t.name.equalsIgnoreCase(excluding)) return true;
         }
         return false;
@@ -211,6 +212,7 @@ public final class MapServiceImpl implements MapService {
         mainLobby = lobby(cfg.getString("main-lobby-world", ""), LobbyGenerator.MAIN, 0);
         bedwarsLobby = lobby(cfg.getString("bedwars-lobby-world", ""), LobbyGenerator.BEDWARS, 1);
         skywarsLobby = lobby(cfg.getString("skywars-lobby-world", ""), LobbyGenerator.SKYWARS, 2);
+        duelsLobby = lobby(cfg.getString("duels-lobby-world", ""), LobbyGenerator.DUELS, 3);
     }
 
     private World lobby(String override, String name, int kind) {
@@ -230,7 +232,8 @@ public final class MapServiceImpl implements MapService {
             if (fresh) {
                 log.info("[maps] generating lobby world " + name + "...");
                 Worlds.delete(dir);
-                gm = kind == 0 ? LobbyGenerator.main(31L) : kind == 1 ? LobbyGenerator.bedwars(32L) : LobbyGenerator.skywars(33L);
+                gm = kind == 0 ? LobbyGenerator.main(31L) : kind == 1 ? LobbyGenerator.bedwars(32L)
+                        : kind == 2 ? LobbyGenerator.skywars(33L) : LobbyGenerator.duels(34L);
             }
             org.bukkit.block.Biome biome = gm != null ? gm.biome : org.bukkit.block.Biome.PLAINS;
             if (gm == null && marker.isFile()) {
@@ -336,8 +339,16 @@ public final class MapServiceImpl implements MapService {
     public List<MapTemplate> templatesFor(GameType type) {
         List<MapTemplate> l = new ArrayList<MapTemplate>();
         if (type == null) return l;
-        for (StoredMapTemplate t : templates.values())
-            if (t.family == type.family && t.teamCounts.contains(type.teams)) l.add(t);
+        for (StoredMapTemplate t : templates.values()) {
+            if (t.family != type.family || !t.teamCounts.contains(type.teams)) continue;
+            // Duels: only templates baked for this exact mode (e.g. a Classic duel must not run on a Bridge arena);
+            // templates without a mode (stale placeholders, foreign maps) are excluded for duels.
+            if (type.family == GameFamily.DUELS) {
+                String want = DuelArenaGenerator.mode(type);
+                if (!want.equals(t.mode())) continue;
+            }
+            l.add(t);
+        }
         return Collections.unmodifiableList(l);
     }
 
@@ -361,7 +372,7 @@ public final class MapServiceImpl implements MapService {
     @Override
     public World familyLobby(GameFamily family) {
         if (family == null) return mainLobby();
-        World w = family == GameFamily.BEDWARS ? bedwarsLobby : skywarsLobby;
+        World w = family == GameFamily.BEDWARS ? bedwarsLobby : family == GameFamily.DUELS ? duelsLobby : skywarsLobby;
         if (w != null && Bukkit.getWorld(w.getUID()) == null) w = null;
         return w != null ? w : mainLobby();
     }

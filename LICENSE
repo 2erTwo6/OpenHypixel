@@ -24,9 +24,12 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <https://unlicense.org>
 
 ------------------------------------------------------------------------------
-Notice: this repository is a fork of https://github.com/discursion/hypixel2020,
-which is licensed under the MIT License. The original MIT copyright and
-permission notice is preserved in LICENSE-MIT and remains in force for the
-portions derived from that project, as the MIT License requires. The
-modifications made in this fork (the removal of the anticheat, and any other
-changes) are released into the public domain under The Unlicense above.
+Notice: this repository contains source code derived from
+https://github.com/discursion/hypixel2020 and https://github.com/FSOracle/ProjectLegacy
+(the latter provided the Duels, The Pit, Friend and Party/Social modules), both
+licensed under the MIT License with Copyright (c) 2026 discursion. The original
+MIT copyright and permission notice is preserved in LICENSE-MIT and remains in
+force for the portions derived from those projects, as the MIT License requires.
+The modifications made in this repository (the removal of the third-party
+anticheat, the in-house Watchdog, and any other changes) are released into the
+public domain under The Unlicense above.

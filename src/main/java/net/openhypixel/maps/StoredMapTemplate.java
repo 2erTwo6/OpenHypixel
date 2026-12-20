@@ -40,10 +40,12 @@ public final class StoredMapTemplate implements MapTemplate {
     final boolean generated;
     final int generatorVersion;
     final String theme;
+    final String mode;
 
     StoredMapTemplate(MapServiceImpl service, File folder, String name, GameFamily family, List<Integer> teamCounts,
                       int buildLimitY, Vector boundsMin, Vector boundsMax, Map<String, List<Vector>> points,
-                      Map<String, List<Float>> yaws, Biome biome, boolean generated, int generatorVersion, String theme) {
+                      Map<String, List<Float>> yaws, Biome biome, boolean generated, int generatorVersion, String theme,
+                      String mode) {
         this.service = service;
         this.folder = folder;
         this.name = name;
@@ -61,11 +63,13 @@ public final class StoredMapTemplate implements MapTemplate {
         this.generated = generated;
         this.generatorVersion = generatorVersion;
         this.theme = theme;
+        this.mode = mode == null || mode.isEmpty() ? null : mode;
     }
 
     @Override public String name() { return name; }
     @Override public GameFamily family() { return family; }
     @Override public List<Integer> supportedTeamCounts() { return teamCounts; }
+    @Override public String mode() { return mode; }
 
     @Override
     public List<Vector> points(String key) {

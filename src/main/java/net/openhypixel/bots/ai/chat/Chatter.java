@@ -46,7 +46,7 @@ public final class Chatter {
         Pending p = queue.peekFirst();
         if (p == null || ctx.tick < p.due) return;
         queue.pollFirst();
-        if (ctx.tick - lastSent < 50) return; // nobody spams within 2.5s
+        if (ctx.tick - lastSent < 90) return; // nobody spams within 4.5s
         lastSent = ctx.tick;
         try {
             if (p.command) ctx.c.command(p.msg); else ctx.c.chat(p.msg);
@@ -104,10 +104,10 @@ public final class Chatter {
         maybe(won ? 0.75 : 0.55, won ? END_WIN : END_LOSE, AIMath.range(ctx.rng, 5, 40));
     }
 
-    public void lobbyIdle() { maybe(0.02, LOBBY, 0); }
+    public void lobbyIdle() { maybe(0.008, LOBBY, 0); }
 
     public void callout(String text, double chance) {
-        if (ctx.rng.nextDouble() < chance * (0.25 + chatty())) say(text, 0);
+        if (ctx.rng.nextDouble() < chance * (0.12 + 0.5 * chatty())) say(text, 0);
     }
 
     // ----------------------------------------------------------------------------------- typing

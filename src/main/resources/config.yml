@@ -294,6 +294,12 @@ anticheat:
   # Shared server-wide default profiles, used by every player who has no personal setting and every game that has
   # no per-game override. A player has ONE personal setting (no more separate lobby/game scopes).
   default: [openhypixel]
+  # Leaderboard mechanism (both are always tracked; this chooses how the leaderboard is displayed):
+  #   multiplier - one merged all-time board: each violation is weighted by the multiplier of the strongest
+  #                active anticheat mode at the time (vanilla 0x, vanilla-edit 0.3x, nopp 0.35x, hypixel2020 0.7x,
+  #                hypixel2026 1x, openhypixel 1x) and summed into a single "total score".
+  #   separate   - one board per anticheat mode (/wd top <mode>, /wd resetleaderboard <mode>).
+  leaderboard: multiplier
   # Per-game overrides: a game type (GameType.id(), e.g. bedwars_eight_one, solo_normal) can get its own profiles
   # and then takes precedence over `default` for that mode only. Empty = every mode uses the shared default.
   #per-game:
@@ -339,3 +345,7 @@ watchdog:
     enabled: false
     min-minutes: 3
     max-minutes: 10
+
+duels:
+  # Seconds a lone queued player waits for a real opponent before a bot is matched (only if /duels bots <mode> is on).
+  bot-wait-seconds: 10

@@ -37,6 +37,23 @@ public final class AnticheatService {
 
         public String id() { return name().toLowerCase(Locale.ROOT); }
 
+        /**
+         * Leaderboard weight of a flag in this mode (anticheat leaderboard mechanism): a flag of +vl counts as
+         * +vl * multiplier toward the leaderboard. Vanilla runs almost no checks and is the baseline (0x); the
+         * weaker/custom modes weigh less; the strict 2026 profile is the reference (1x).
+         */
+        public double multiplier() {
+            switch (this) {
+                case NONE: return 0.0;
+                case VANILLA: return 0.0;
+                case VANILLA_EDIT: return 0.3;
+                case NOPP: return 0.35;
+                case HYPIXEL2020: return 0.7;
+                case HYPIXEL2026: return 1.0;
+                default: return 1.0; // OPENHYPIXEL, CUSTOM
+            }
+        }
+
         public static Mode parse(String raw) {
             if (raw == null) return null;
             String k = raw.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
@@ -82,6 +99,8 @@ public final class AnticheatService {
     private final Map<UUID, EnumSet<Mode>> playerModes = new ConcurrentHashMap<UUID, EnumSet<Mode>>();
     private volatile boolean requirePermission;
     private volatile boolean banReal;
+    /** Anticheat leaderboard mechanism: "multiplier" (one weighted board) or "separate" (one board per mode). */
+    private volatile String leaderboardMechanism = "multiplier";
     private volatile EnumSet<CheckType> customChecks = EnumSet.noneOf(CheckType.class);
     private volatile boolean customHoverGap, customBhopGap, customVelocityGap, customNoFallGap, customCritsGap;
 
@@ -121,6 +140,7 @@ public final class AnticheatService {
             }
             String bm = s.getString("ban-mode", banReal ? "real" : "none");
             this.banReal = !("none".equalsIgnoreCase(bm) || "off".equalsIgnoreCase(bm) || "false".equalsIgnoreCase(bm));
+            this.leaderboardMechanism = normalizeLeaderboard(s.getString("leaderboard", leaderboardMechanism));
             ConfigurationSection c = s.getConfigurationSection("custom");
             if (c != null) {
                 EnumSet<CheckType> checks = EnumSet.noneOf(CheckType.class);
@@ -363,6 +383,18 @@ public final class AnticheatService {
 
     public String modeList(Player p) {
         return joinModes(effectiveModes(p));
+    }
+
+    /** The configured leaderboard mechanism: "multiplier" or "separate". */
+    public String leaderboardMechanism() { return leaderboardMechanism; }
+
+    /** True when the leaderboard is split into one board per anticheat mode. */
+    public boolean leaderboardSeparate() { return "separate".equals(leaderboardMechanism); }
+
+    private static String normalizeLeaderboard(String raw) {
+        if (raw == null) return "multiplier";
+        String k = raw.trim().toLowerCase(Locale.ROOT);
+        return k.equals("separate") || k.equals("per-mode") || k.equals("permode") ? "separate" : "multiplier";
     }
 
     private static String joinModes(Collection<Mode> modes) {

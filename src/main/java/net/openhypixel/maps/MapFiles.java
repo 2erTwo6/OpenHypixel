@@ -80,8 +80,9 @@ public final class MapFiles {
         boolean generated = y.getBoolean("generator/generated", false);
         int version = y.getInt("generator/version", 0);
         String theme = y.getString("generator/theme", "");
+        String mode = y.getString("generator/mode", "");
         return new StoredMapTemplate(service, dir, name, family, teams, buildLimit, bmin, bmax, points, yaws, biome,
-                generated, version, theme);
+                generated, version, theme, mode);
     }
 
     private static void readPoints(ConfigurationSection sec, String prefix, Map<String, List<Vector>> points,

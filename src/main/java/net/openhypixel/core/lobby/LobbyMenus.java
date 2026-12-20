@@ -56,7 +56,11 @@ public final class LobbyMenus {
         m.set(15, deco(new ItemBuilder(Material.SAPLING, 1, 3), "SkyBlock", "Sandbox", "Collect resources, craft items, and grow your island in the brand-new SkyBlock world!", 31000, 1));
 
         m.set(19, deco(new ItemBuilder(Material.BOW), "Murder Mystery", "Social Deduction", "Can you find the Murderer before everyone is killed?", 12500, 2));
-        m.set(20, deco(new ItemBuilder(Material.FISHING_ROD), "Duels", "1v1 Combat", "Fight your opponents in a variety of 1v1 and 2v2 modes.", 8200, 3));
+        m.set(20, gameIcon(new ItemBuilder(Material.IRON_SWORD), "Duels", "1v1 Combat",
+                "Fight your opponents in a variety of 1v1 modes: Classic, Boxing, NoDebuff and Bridge.",
+                core.counts.count(GameFamily.DUELS), true), new Menu.Click() {
+            @Override public void click(Player pl, ClickType type) { pl.closeInventory(); core.lobby.connectFamily(pl, GameFamily.DUELS); }
+        });
         m.set(21, deco(new ItemBuilder(Material.WORKBENCH), "Build Battle", "Creative Building", "Build a masterpiece on a given theme and vote on everyone's builds!", 2600, 4));
         m.set(22, deco(new ItemBuilder(Material.GOLDEN_APPLE), "UHC Champions", "Survival PvP", "Gather resources, craft gear and fight to be the last one standing in the Ultra Hardcore world.", 900, 5));
         m.set(23, deco(new ItemBuilder(Material.DIAMOND_SWORD), "Blitz Survival Games", "Survival PvP", "Loot chests, choose a kit, and survive. Grab the Blitz Star to unleash a powerful ability!", 700, 6));
@@ -68,7 +72,11 @@ public final class LobbyMenus {
         m.set(30, deco(new ItemBuilder(Material.IRON_BARDING), "Cops and Crims", "Team Combat", "Defend the bomb site or plant the bomb in this team-based shooter!", 300, 11));
         m.set(31, deco(new ItemBuilder(Material.STONE_AXE), "Warlords", "Team Combat", "Choose a class and fight in a large scale battle to capture the flag!", 350, 12));
         m.set(32, deco(new ItemBuilder(Material.SKULL_ITEM, 1, 0), "Smash Heroes", "Arena Brawler", "Knock your opponents off the map using unique heroes and abilities!", 250, 13));
-        m.set(33, deco(new ItemBuilder(Material.DIRT), "The Pit", "Survival PvP", "Jump in the Pit and fight! Earn gold, upgrades and prestige.", 2700, 14));
+        m.set(33, gameIcon(new ItemBuilder(Material.DIRT), "The Pit", "Survival PvP",
+                "Jump in the Pit and fight! Earn gold, upgrades and prestige.",
+                pitCount(), true), new Menu.Click() {
+            @Override public void click(Player pl, ClickType type) { pl.closeInventory(); pl.performCommand("pit"); }
+        });
         m.set(34, deco(new ItemBuilder(Material.DARK_OAK_DOOR_ITEM), "Housing", "Creative", "Build your own house, invite your friends and visit others!", 1900, 15));
 
         m.set(40, new ItemBuilder(Material.BOOK)
@@ -98,6 +106,11 @@ public final class LobbyMenus {
         return b.hideAll().build();
     }
 
+    /** Real players currently inside The Pit world (0 if it has not been generated yet). */
+    private int pitCount() {
+        return core.counts.countPit();
+    }
+
     private ItemStack deco(ItemBuilder b, String name, String sub, String desc, int base, int salt) {
         int c = core.counts.decorative(base, salt);
         b.name(ChatColor.GREEN + name).lore(ChatColor.DARK_GRAY + sub, "").wrap(ChatColor.GRAY.toString(), desc);
@@ -118,6 +131,28 @@ public final class LobbyMenus {
                     "Four teams of three fight for the last bed standing.");
             mode(m, 16, GameType.BEDWARS_4V4V4V4, new ItemBuilder(Material.BED, 4, 0), "Bed Wars (4v4v4v4)", "4v4v4v4",
                     "Four teams of four. Bigger maps, bigger fights.");
+            close(m, 31);
+            m.open(p);
+        } else if (family == GameFamily.DUELS) {
+            Menu m = new Menu("Play Duels", 4);
+            mode(m, 10, GameType.DUELS_CLASSIC, new ItemBuilder(Material.IRON_SWORD), "Classic Duel", "Classic",
+                    "A sword and bow duel in the ruined courtyard. Two players, one winner.");
+            mode(m, 12, GameType.DUELS_BOXING, new ItemBuilder(Material.WOOL, 1, 14), "Boxing Duel", "Boxing",
+                    "First to 100 hits wins in the ring. No items, just fists and quick feet.");
+            mode(m, 14, GameType.DUELS_NODEBUFF, new ItemBuilder(Material.NETHERRACK), "NoDebuff Duel", "NoDebuff",
+                    "Sword fight in the Nether keep. No potions, no projectiles.");
+            mode(m, 16, GameType.DUELS_BRIDGE, new ItemBuilder(Material.STAINED_CLAY), "Bridge Duel", "Bridge",
+                    "Build across the void and score 5 goals in the enemy portal to win.");
+            mode(m, 18, GameType.DUELS_SUMO, new ItemBuilder(Material.QUARTZ_BLOCK), "Sumo Duel", "Sumo",
+                    "Fists only on a small ring. Knock the other player off the edge to win.");
+            mode(m, 20, GameType.DUELS_UHC, new ItemBuilder(Material.GOLDEN_APPLE), "UHC Duel", "UHC",
+                    "Enchanted diamond gear and no natural regeneration. Only golden apples heal.");
+            mode(m, 22, GameType.DUELS_BLITZ, new ItemBuilder(Material.CHEST), "Blitz Duel", "Blitz",
+                    "A quick kit fight in the overgrown courtyard. No natural regeneration.");
+            mode(m, 24, GameType.DUELS_OP, new ItemBuilder(Material.DIAMOND_SWORD).glow(), "OP Duel", "OP",
+                    "Maximum enchanted gear. Sharpness V, Protection IV and no natural regeneration.");
+            mode(m, 26, GameType.DUELS_FIST, new ItemBuilder(Material.WOOD), "Fist Duel", "Fist",
+                    "Punches only on the wooden yard. Natural regeneration is on.");
             close(m, 31);
             m.open(p);
         } else {

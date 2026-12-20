@@ -25,6 +25,8 @@ public interface MapTemplate {
     int buildLimitY();
     Vector boundsMin();
     Vector boundsMax();
+    /** Optional mode discriminator (e.g. duels arena mode key); null when not applicable. */
+    default String mode() { return null; }
     /** Copy the template world folder to a fresh instance folder and load it (void generator, no mobs, no weather). */
     World createInstance(String instanceWorldName);
     /** Unload and delete an instance world created by createInstance. */

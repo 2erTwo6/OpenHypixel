@@ -1,3 +1,3 @@
 package net.openhypixel.api.game;
 
-public enum GameFamily { BEDWARS, SKYWARS }
+public enum GameFamily { BEDWARS, SKYWARS, DUELS }

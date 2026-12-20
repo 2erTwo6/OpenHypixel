@@ -62,6 +62,15 @@ public final class PlayerCounts {
         return (int) (base * drift(42)) + real;
     }
 
+    /** The Pit: one persistent world, still shown with the fake summer-2020 count when fake-player-counts is on. */
+    public int countPit() {
+        int real = 0;
+        org.bukkit.World pit = Bukkit.getWorld(net.openhypixel.pit.PitWorld.NAME);
+        if (pit != null) real = pit.getPlayers().size();
+        if (!fake()) return real;
+        return (int) (2700 * drift(14)) + real;
+    }
+
     /** Count shown for games this server does not run (Game Menu decoration). */
     public int decorative(int base, int salt) {
         if (!fake()) return 0;

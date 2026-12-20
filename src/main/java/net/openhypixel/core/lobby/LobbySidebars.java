@@ -20,6 +20,7 @@ public final class LobbySidebars {
         ProfileData d = core.profiles.data(p);
         if (family == GameFamily.BEDWARS) core.scoreboards.setSidebar(p, ChatColor.YELLOW + "" + ChatColor.BOLD + "BED WARS", bedwars(d));
         else if (family == GameFamily.SKYWARS) core.scoreboards.setSidebar(p, ChatColor.YELLOW + "" + ChatColor.BOLD + "SKYWARS", skywars(d));
+        else if (family == GameFamily.DUELS) core.scoreboards.setSidebar(p, ChatColor.RED + "" + ChatColor.BOLD + "DUELS", duels(d));
         else core.scoreboards.setSidebar(p, ChatColor.YELLOW + "" + ChatColor.BOLD + HypixelFormat.serverNameUpper(), main(d));
     }
 
@@ -74,6 +75,21 @@ public final class LobbySidebars {
         l.add("Coins: " + ChatColor.GOLD + HypixelFormat.commas(d.swCoins));
         l.add("Souls: " + ChatColor.AQUA + HypixelFormat.commas(d.swSouls));
         l.add("Tokens: " + ChatColor.DARK_GREEN + HypixelFormat.commas(d.swTokens));
+        l.add("");
+        l.add(HypixelFormat.www());
+        return l;
+    }
+
+    /** Duels lobby: mode hint and a "select a mode" line, distinct from the main hub sidebar. */
+    private List<String> duels(ProfileData d) {
+        List<String> l = new ArrayList<>();
+        l.add(HypixelFormat.dateLine("duelslobby" + d.lobbyNumber));
+        l.add("");
+        l.add(ChatColor.GRAY + "Select a mode to duel!");
+        l.add("");
+        l.add(ChatColor.YELLOW + "Classic" + ChatColor.GRAY + " / " + ChatColor.RED + "Boxing" + ChatColor.GRAY + " / " + ChatColor.GOLD + "NoDebuff" + ChatColor.GRAY + " / " + ChatColor.AQUA + "Bridge");
+        l.add("");
+        l.add("Players: " + ChatColor.GREEN + HypixelFormat.commas(core.counts.network()));
         l.add("");
         l.add(HypixelFormat.www());
         return l;

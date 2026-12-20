@@ -2,6 +2,7 @@ package net.openhypixel.maps;
 
 import net.openhypixel.api.game.GameFamily;
 import net.openhypixel.maps.gen.BedwarsGenerator;
+import net.openhypixel.maps.gen.DuelArenaGenerator;
 import net.openhypixel.maps.gen.GeneratedMap;
 import net.openhypixel.maps.gen.SkywarsGenerator;
 import net.openhypixel.maps.gen.Themes;
@@ -19,9 +20,15 @@ public final class DefaultMaps {
         public final String name, theme;
         public final GameFamily family;
         public final int teams;
+        /** Duels only: the arena mode key (classic/boxing/nodebuff/bridge); null for other families. */
+        public final String duelsMode;
 
         Def(String name, GameFamily family, int teams, String theme) {
-            this.name = name; this.family = family; this.teams = teams; this.theme = theme;
+            this(name, family, teams, theme, null);
+        }
+
+        Def(String name, GameFamily family, int teams, String theme, String duelsMode) {
+            this.name = name; this.family = family; this.teams = teams; this.theme = theme; this.duelsMode = duelsMode;
         }
 
         public String folder() { return name.toLowerCase().replaceAll("[^a-z0-9]+", "_"); }
@@ -42,6 +49,7 @@ public final class DefaultMaps {
 
         public GeneratedMap generate() {
             if (family == GameFamily.BEDWARS) return BedwarsGenerator.generate(name, Themes.byId(theme), teams, seed());
+            if (family == GameFamily.DUELS) return DuelArenaGenerator.generate(name, duelsMode, seed());
             return SkywarsGenerator.generate(name, Themes.byId(theme), teams, seed());
         }
     }
@@ -67,6 +75,16 @@ public final class DefaultMaps {
         // SkyWars teams (8 islands, cages for 2)
         l.add(new Def("Cobbleshire", GameFamily.SKYWARS, 8, "shire"));
         l.add(new Def("Driftwood", GameFamily.SKYWARS, 8, "coastal"));
+        // Duels: one baked arena template per mode (blocks are pre-generated at startup, matches just copy the world)
+        l.add(new Def("Classic Duel", GameFamily.DUELS, 2, "plain", "classic"));
+        l.add(new Def("Boxing Duel", GameFamily.DUELS, 2, "plain", "boxing"));
+        l.add(new Def("NoDebuff Duel", GameFamily.DUELS, 2, "plain", "nodebuff"));
+        l.add(new Def("Bridge Duel", GameFamily.DUELS, 2, "plain", "bridge"));
+        l.add(new Def("Sumo Duel", GameFamily.DUELS, 2, "plain", "sumo"));
+        l.add(new Def("UHC Duel", GameFamily.DUELS, 2, "plain", "uhc"));
+        l.add(new Def("Blitz Duel", GameFamily.DUELS, 2, "plain", "blitz"));
+        l.add(new Def("OP Duel", GameFamily.DUELS, 2, "plain", "op"));
+        l.add(new Def("Fist Duel", GameFamily.DUELS, 2, "plain", "fist"));
         ALL = Collections.unmodifiableList(l);
     }
 

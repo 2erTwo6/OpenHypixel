@@ -17,6 +17,9 @@ public final class OpenHypixel {
 
     public static <T> void register(Class<T> type, T impl) { SERVICES.put(type, impl); }
 
+    /** Remove a service (only when the registered impl is exactly this one). */
+    public static <T> void unregister(Class<T> type, T impl) { SERVICES.remove(type, impl); }
+
     /** @throws IllegalStateException if no module registered the service */
     public static <T> T get(Class<T> type) {
         Object o = SERVICES.get(type);

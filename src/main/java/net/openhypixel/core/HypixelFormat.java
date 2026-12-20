@@ -18,6 +18,9 @@ public final class HypixelFormat {
     private static volatile String serverName = "Hypixel";
     private static volatile String serverAddress = "www.hypixel.net";
     private static volatile String storeAddress = "store.hypixel.net";
+    private static final String DEFAULT_NAME = "Hypixel";
+    private static final String DEFAULT_ADDRESS = "www.hypixel.net";
+    private static final String DEFAULT_STORE = "store.hypixel.net";
     private static final ThreadLocal<DecimalFormat> COMMAS = new ThreadLocal<DecimalFormat>() {
         @Override protected DecimalFormat initialValue() { return new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.US)); }
     };
@@ -46,28 +49,40 @@ public final class HypixelFormat {
 
     public static void setBrand(String name, String address, String store) {
         if (name != null && !name.trim().isEmpty()) serverName = name.trim();
-        if (address != null && !address.trim().isEmpty()) serverAddress = address.trim();
-        if (store != null && !store.trim().isEmpty()) storeAddress = store.trim();
+        if (address != null && !address.trim().isEmpty()) serverAddress = cleanAddress(address);
+        if (store != null && !store.trim().isEmpty()) storeAddress = cleanAddress(store);
     }
 
-    public static String serverName() { return serverName; }
-    public static String serverNameUpper() { return serverName.toUpperCase(Locale.ROOT); }
-    public static String serverAddress() { return serverAddress; }
-    public static String storeAddress() { return storeAddress; }
-    /** Yellow "www.hypixel.net" line used on every scoreboard (configurable via branding.server-address). */
-    public static String www() { return ChatColor.YELLOW + serverAddress; }
-    public static String storeUrl() { return "https://" + storeAddress; }
+    /** Normalize a configured address: strip a scheme and trailing slashes; fall back to the default if unusable. */
+    private static String cleanAddress(String a) {
+        if (a == null) return DEFAULT_ADDRESS;
+        String v = a.trim();
+        int scheme = v.indexOf("://");
+        if (scheme >= 0) v = v.substring(scheme + 3);
+        while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
+        v = v.trim();
+        if (v.isEmpty() || v.contains(" ")) return DEFAULT_ADDRESS;
+        return v;
+    }
+
+    public static String serverName() { return serverName == null || serverName.trim().isEmpty() ? DEFAULT_NAME : serverName; }
+    public static String serverNameUpper() { return serverName().toUpperCase(Locale.ROOT); }
+    public static String serverAddress() { return serverAddress == null || serverAddress.trim().isEmpty() ? DEFAULT_ADDRESS : serverAddress; }
+    public static String storeAddress() { return storeAddress == null || storeAddress.trim().isEmpty() ? DEFAULT_STORE : storeAddress; }
+    /** Yellow server address line used on every scoreboard (configurable via branding.server-address). */
+    public static String www() { return ChatColor.YELLOW + serverAddress(); }
+    public static String storeUrl() { return "https://" + storeAddress(); }
 
     /** Replace {server}, {address}, {store} and their upper-case forms in configurable templates. */
     public static String applyBrand(String template) {
         if (template == null) return "";
         String out = template
-                .replace("{server}", serverName)
+                .replace("{server}", serverName())
                 .replace("{SERVER}", serverNameUpper())
-                .replace("{address}", serverAddress)
-                .replace("{ADDRESS}", serverAddress.toUpperCase(Locale.ROOT))
-                .replace("{store}", storeAddress)
-                .replace("{STORE}", storeAddress.toUpperCase(Locale.ROOT));
+                .replace("{address}", serverAddress())
+                .replace("{ADDRESS}", serverAddress().toUpperCase(Locale.ROOT))
+                .replace("{store}", storeAddress())
+                .replace("{STORE}", storeAddress().toUpperCase(Locale.ROOT));
         return out;
     }
 

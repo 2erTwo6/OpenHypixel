@@ -59,7 +59,11 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
     private final AnticheatService anticheat;
 
     // ---- all-time violation scoreboard (persisted to watchdog-scores.yml) ----
+    // Combined board (multiplier mechanism): one weighted score per player (each flag weighted by the mode's
+    // multiplier, using the strongest active mode). Per-mode boards (separate mechanism): one board per anticheat
+    // mode, each flag weighted by that mode's multiplier. Both are kept and shown per the configured mechanism.
     private final Map<UUID, Double> totalScore = new ConcurrentHashMap<UUID, Double>();
+    private final Map<AnticheatService.Mode, Map<UUID, Double>> modeScores = new ConcurrentHashMap<AnticheatService.Mode, Map<UUID, Double>>();
     private final Map<UUID, String> scoreNames = new ConcurrentHashMap<UUID, String>();
     private final File scoresFile;
     private volatile boolean scoresDirty;
@@ -258,16 +262,41 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
 
     // ------------------------------------------------------------------ all-time violation scoreboard
 
+    /**
+     * Record a flag toward the leaderboard(s). The combined board (multiplier mechanism) weights the flag by the
+     * strongest active mode's multiplier; the per-mode boards (separate mechanism) weight it by each active mode's
+     * own multiplier. Vanilla runs almost no checks, so its flags weigh 0 (pure-vanilla flags still show at raw
+     * weight on the combined board so the staff see them).
+     */
     private void addScore(Player p, double add) {
-        if (p == null) return;
-        totalScore.merge(p.getUniqueId(), add, Double::sum);
+        if (p == null || add <= 0) return;
+        java.util.EnumSet<AnticheatService.Mode> modes = anticheat.effectiveModes(p);
+        if (modes == null || modes.isEmpty()) modes = java.util.EnumSet.of(AnticheatService.Mode.OPENHYPIXEL);
+        double maxMult = 0;
+        for (AnticheatService.Mode m : modes) maxMult = Math.max(maxMult, m.multiplier());
+        if (maxMult <= 0) maxMult = 1.0; // pure-vanilla flags still count on the combined board
+        totalScore.merge(p.getUniqueId(), add * maxMult, Double::sum);
+        for (AnticheatService.Mode m : modes) {
+            double mult = m.multiplier();
+            if (mult <= 0) continue;
+            Map<UUID, Double> board = modeScores.get(m);
+            if (board == null) { board = new ConcurrentHashMap<UUID, Double>(); modeScores.put(m, board); }
+            board.merge(p.getUniqueId(), add * mult, Double::sum);
+        }
         scoreNames.put(p.getUniqueId(), p.getName());
         scoresDirty = true;
     }
 
-    /** Top n entries of the all-time violation leaderboard: [name, score]. */
+    /** Top n entries of the combined (multiplier-mechanism) leaderboard: [name, score]. */
     public List<String[]> topScores(int n) {
-        List<Map.Entry<UUID, Double>> list = new ArrayList<Map.Entry<UUID, Double>>(totalScore.entrySet());
+        return topScores(null, n);
+    }
+
+    /** Top n entries of one leaderboard: the combined board for mode == null, else that mode's own board. */
+    public List<String[]> topScores(AnticheatService.Mode mode, int n) {
+        Map<UUID, Double> board = mode == null ? totalScore : modeScores.get(mode);
+        if (board == null || board.isEmpty()) return new ArrayList<String[]>();
+        List<Map.Entry<UUID, Double>> list = new ArrayList<Map.Entry<UUID, Double>>(board.entrySet());
         list.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
         List<String[]> out = new ArrayList<String[]>();
         for (int i = 0; i < Math.min(n, list.size()); i++) {
@@ -278,26 +307,54 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
         return out;
     }
 
-    /** Clear the all-time violation leaderboard (/wd resetleaderboard). */
+    /** Clear every leaderboard (/wd resetleaderboard). */
     public void clearScores() {
         totalScore.clear();
+        modeScores.clear();
         scoreNames.clear();
         scoresDirty = true;
         saveScores();
+    }
+
+    /** Clear one mode's board (/wd resetleaderboard <mode>), or everything for mode == null. */
+    public void clearScores(AnticheatService.Mode mode) {
+        if (mode == null) { clearScores(); return; }
+        Map<UUID, Double> board = modeScores.get(mode);
+        if (board != null) { board.clear(); scoresDirty = true; saveScores(); }
     }
 
     private void loadScores() {
         try {
             YamlConfiguration cfg = YamlConfiguration.loadConfiguration(scoresFile);
             ConfigurationSection sc = cfg.getConfigurationSection("scores");
-            if (sc == null) return;
-            for (String key : sc.getKeys(false)) {
-                ConfigurationSection e = sc.getConfigurationSection(key);
-                if (e == null) continue;
-                UUID id;
-                try { id = UUID.fromString(key); } catch (IllegalArgumentException ex) { continue; }
-                totalScore.put(id, e.getDouble("score", 0));
-                scoreNames.put(id, e.getString("name", id.toString()));
+            if (sc != null) {
+                for (String key : sc.getKeys(false)) {
+                    ConfigurationSection e = sc.getConfigurationSection(key);
+                    if (e == null) continue;
+                    UUID id;
+                    try { id = UUID.fromString(key); } catch (IllegalArgumentException ex) { continue; }
+                    totalScore.put(id, e.getDouble("score", 0));
+                    scoreNames.put(id, e.getString("name", id.toString()));
+                }
+            }
+            ConfigurationSection mc = cfg.getConfigurationSection("modes");
+            if (mc != null) {
+                for (String mk : mc.getKeys(false)) {
+                    AnticheatService.Mode mode = AnticheatService.Mode.parse(mk);
+                    if (mode == null) continue;
+                    ConfigurationSection ms = mc.getConfigurationSection(mk);
+                    if (ms == null) continue;
+                    Map<UUID, Double> board = new ConcurrentHashMap<UUID, Double>();
+                    for (String key : ms.getKeys(false)) {
+                        ConfigurationSection e = ms.getConfigurationSection(key);
+                        if (e == null) continue;
+                        UUID id;
+                        try { id = UUID.fromString(key); } catch (IllegalArgumentException ex) { continue; }
+                        board.put(id, e.getDouble("score", 0));
+                        scoreNames.put(id, e.getString("name", id.toString()));
+                    }
+                    if (!board.isEmpty()) modeScores.put(mode, board);
+                }
             }
         } catch (Throwable ignored) {}
     }
@@ -310,6 +367,14 @@ public final class WatchdogServiceImpl implements WatchdogService, Listener {
                 ConfigurationSection sec = cfg.createSection("scores." + e.getKey());
                 sec.set("name", scoreNames.getOrDefault(e.getKey(), e.getKey().toString()));
                 sec.set("score", Math.round(e.getValue() * 10) / 10.0);
+            }
+            for (Map.Entry<AnticheatService.Mode, Map<UUID, Double>> me : modeScores.entrySet()) {
+                if (me.getValue() == null || me.getValue().isEmpty()) continue;
+                for (Map.Entry<UUID, Double> e : me.getValue().entrySet()) {
+                    ConfigurationSection sec = cfg.createSection("modes." + me.getKey().id() + "." + e.getKey());
+                    sec.set("name", scoreNames.getOrDefault(e.getKey(), e.getKey().toString()));
+                    sec.set("score", Math.round(e.getValue() * 10) / 10.0);
+                }
             }
             cfg.save(scoresFile);
             scoresDirty = false;

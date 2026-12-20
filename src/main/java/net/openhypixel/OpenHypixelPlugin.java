@@ -25,7 +25,10 @@ public final class OpenHypixelPlugin extends JavaPlugin {
         saveDefaultConfig();
         List<Module> order = Arrays.asList(
                 new CoreModule(), new MapsModule(), new WatchdogModule(),
-                new BotsModule(), new BedwarsModule(), new SkywarsModule());
+                new net.openhypixel.friend.FriendModule(),
+                new BotsModule(), new net.openhypixel.social.party.PartyModule(),
+                new BedwarsModule(), new SkywarsModule(),
+                new net.openhypixel.pit.PitModule(), new net.openhypixel.duels.DuelsModule());
         for (Module m : order) {
             try {
                 m.enable(this);

@@ -1,14 +1,30 @@
 name: OpenHypixel
-version: '1.0.0.1.11'
+version: '1.0.0.1.12'
 main: net.openhypixel.OpenHypixelPlugin
 author: OpenHypixel
-description: Open-source Bed Wars, SkyWars, Watchdog and human-like bot recreation for Paper 1.8.8
+description: Open-source Bed Wars, SkyWars, Duels, The Pit, Watchdog and human-like bot recreation for Paper 1.8.8
 load: POSTWORLD
 softdepend: [ViaVersion]
 commands:
   play:
     description: Join a game, e.g. /play bedwars_eight_one
     usage: /play <game>
+  party:
+    aliases: [p]
+    description: Party commands
+  pchat:
+    description: Send a party message
+  chat:
+    description: Switch chat channel
+  friend:
+    aliases: [f]
+    description: Friend commands
+    usage: /friend
+  duels:
+    description: Duels options, e.g. /duels bots classic off
+    usage: /duels bots [classic|boxing|nodebuff|bridge] [on|off]
+  pit:
+    description: Join The Hypixel Pit
   lobby:
     description: Return to lobby
     aliases: [l, hub]

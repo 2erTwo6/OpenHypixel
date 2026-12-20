@@ -29,7 +29,8 @@ import java.util.Random;
  */
 public final class LobbyGenerator {
     public static final int PY = 70;
-    public static final String MAIN = "openhypixel_lobby", BEDWARS = "openhypixel_lobby_bedwars", SKYWARS = "openhypixel_lobby_skywars";
+    public static final String MAIN = "openhypixel_lobby", BEDWARS = "openhypixel_lobby_bedwars",
+            SKYWARS = "openhypixel_lobby_skywars", DUELS = "openhypixel_lobby_duels";
 
     private LobbyGenerator() {}
 
@@ -47,6 +48,9 @@ public final class LobbyGenerator {
         } else if (SKYWARS.equals(world)) {
             pad(m, "solo_normal", -7, -8); pad(m, "solo_insane", -3, -10);
             pad(m, "teams_normal", 3, -10); pad(m, "teams_insane", 7, -8);
+        } else if (DUELS.equals(world)) {
+            pad(m, "duels_classic_duel", -7, -8); pad(m, "duels_boxing_duel", -3, -10);
+            pad(m, "duels_potion_duel", 3, -10); pad(m, "duels_bridge_duel", 7, -8);
         }
         return m;
     }
@@ -243,7 +247,39 @@ public final class LobbyGenerator {
         return m;
     }
 
-    // ============================================================================================ pieces
+    // ============================================================================================ duels lobby
+    public static GeneratedMap duels(long seed) {
+        Theme t = lobbyTheme();
+        t.roof = B.s(B.STAINED_CLAY, 14); t.lamp = B.s(B.SEA_LANTERN);
+        t.floor = B.s(B.QUARTZ_BLOCK); t.floorAlt = B.s(B.STAINED_CLAY, 8); t.floorTrim = B.s(B.STAINED_CLAY, 11);
+        GeneratedMap m = new GeneratedMap("Duels Lobby", null);
+        m.biome = org.bukkit.block.Biome.FOREST;
+        Random r = new Random(seed);
+        Noise n = new Noise(seed);
+        BlockCanvas c = m.canvas;
+        Shapes.island(c, t, n, 0.5, PY, 0.5, 26, 26, 16, 0.2, 0.12, true);
+        plaza(c, t, 11);
+        // centre duels monument: two crossed iron swords on a red/blue base
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
+            for (int y = 1; y <= 3; y++) c.set(x, PY + y, z, B.s(B.STAINED_CLAY, Math.abs(x) == 2 || Math.abs(z) == 2 ? 15 : 14));
+        c.set(0, PY + 4, 0, B.s(B.IRON_BLOCK));
+        // floating decorative islands around the hub
+        for (int i = 0; i < 6; i++) {
+            double a = Math.toRadians(i * 60 + 15);
+            int x = (int) Math.round(Math.cos(a) * 42), z = (int) Math.round(Math.sin(a) * 42);
+            int y = PY + 4 + r.nextInt(10);
+            Shapes.island(c, t, n, x + 0.5, y, z + 0.5, 4 + r.nextInt(3), 4 + r.nextInt(3), 7, 0.3, 0.2, true);
+            Decor.roundTree(c, r, x, y, z, B.s(B.LOG, B.OAK), B.s(B.LEAVES, B.OAK | 4), 4, false);
+        }
+        int idx = 0;
+        int[] cols = {14, 11, 1, 4};
+        for (Map.Entry<String, double[]> e : npcPads(DUELS).entrySet()) {
+            npcPad(c, t, (int) Math.floor(e.getValue()[0]), (int) Math.floor(e.getValue()[2]), cols[idx++]);
+        }
+        decorateHub(c, t, r, 15, 26);
+        m.spawn = new double[]{0.5, PY + 1, 0.5, 180};
+        return m;
+    }
     private static void plaza(BlockCanvas c, Theme t, int rad) {
         for (int x = -rad - 1; x <= rad + 1; x++)
             for (int z = -rad - 1; z <= rad + 1; z++) {

@@ -1,26 +1,29 @@
-# OpenHypixel 1.0.0.1.11
+# OpenHypixel 1.0.0.1.12
 
 **English** | [简体中文](README_zh.md)
 
-An open-source, fully configurable recreation of **Bed Wars** and **SkyWars** as they were on Hypixel in summer 2020, packaged as a single plugin for **Paper 1.8.8** (Java 8).
+An open-source, fully configurable recreation of **Bed Wars**, **SkyWars**, **Duels** and **The Pit** as they were on Hypixel in summer 2020, plus friends and parties, packaged as a single plugin for **Paper 1.8.8** (Java 8).
 
-OpenHypixel is a fork of [discursion/hypixel2020](https://github.com/discursion/hypixel2020). It keeps the 2020 game recreation, the 1.8.8 virtual-client bots and the built-in Watchdog anticheat, and rebuilds the rest around configuration: server branding, addresses, messages, player counts, bots, maps, the store GUI and anticheat profiles can all be changed without editing code.
+OpenHypixel builds on [discursion/hypixel2020](https://github.com/discursion/hypixel2020) and [FSOracle/ProjectLegacy](https://github.com/FSOracle/ProjectLegacy). It keeps the 2020 game recreation, the 1.8.8 virtual-client bots and a built-in in-house Watchdog anticheat (the upstream NoCheatPlus is deliberately not shipped), and rebuilds the rest around configuration: server branding, addresses, messages, player counts, bots, maps, the store GUI and anticheat profiles can all be changed without editing code.
 
 - **One plugin, no dependencies.** Drop `OpenHypixel.jar` into `plugins/` and start Paper 1.8.8 on Java 8. No external anticheat, economy, permissions or optimization plugins are required.
-- **20 maps included.** Solo, Doubles, 3v3v3v3 and 4v4v4v4 Bed Wars maps plus Solo and Teams SkyWars maps are bundled under `maps/`. Lobby worlds are generated on first start.
+- **Bed Wars, SkyWars and Duels templates included.** Solo, Doubles, 3v3v3v3 and 4v4v4v4 Bed Wars maps plus Solo and Teams SkyWars maps are bundled under `maps/`; the nine Duels arenas (Classic, Boxing, NoDebuff, Bridge, Sumo, UHC, Blitz, OP, Fist) are baked into templates at startup so a match only copies the world. The Pit world and all lobby worlds are generated on first start.
 - **Human-like bots.** Every bot is an emulated 1.8.8 server-side client with its own aim, CPS, bridging, looting, chat and optional cheat profile.
 
 > Not affiliated with Hypixel Inc. or Mojang AB. Hypixel, Minecraft and related names are trademarks of their respective owners.
 
 ## The best Hypixel 2020 recreation
 
-OpenHypixel is the **best recreation of Hypixel's summer-2020 Bed Wars / SkyWars**. Compared with its upstream, `discursion/hypixel2020`:
+OpenHypixel is the **best recreation of Hypixel's summer-2020 Bed Wars / SkyWars / Duels / Pit**. Compared with its two upstreams:
 
-| | `discursion/hypixel2020` (upstream) | `848488489-ff/OpenHypixel` (this fork) |
-|---|---|---|
-| **Anticheat** | Fixed to the Hypixel2020 profile, **not configurable**. | **Configurable per player**: one shared default (lobby + every game) with optional per-game overrides — `none`, `vanilla`, `vanilla-edit`, `hypixel2020`, `openhypixel`, `hypixel2026`, `custom`, plus an optional external `nopp` anticheat integration. |
-| **Anticheat test server** | None. | **A main-menu game** — a separate world to try to cheat and see the Watchdog catch it. |
-| **Experience** | Poor: one anticheat, no way to test a profile against a cheater. | **Good**: pick your profile, verify it on the ACTest server, per-player settings that stick. |
+| | `discursion/hypixel2020` (upstream) | `FSOracle/ProjectLegacy` (upstream) | `848488489-ff/OpenHypixel` (this project) |
+|---|---|---|---|
+| **Game modes** | Bed Wars, SkyWars. | Bed Wars, SkyWars, Duels, Pit, friends/parties. | **Bed Wars, SkyWars, Duels, Pit, friends/parties** (both upstreams' modes). |
+| **Anticheat** | Fixed to the Hypixel2020 profile, **not configurable**. | Bundles **NoCheatPlus** (third-party, not theirs). | **In-house Watchdog, fully configurable** per player, with per-game overrides — `none`, `vanilla`, `vanilla-edit`, `hypixel2020`, `openhypixel`, `hypixel2026`, `custom`, optional external `nopp`. No NCP shipped. |
+| **Anticheat leaderboard** | None. | None. | **Two mechanisms, configurable** (`anticheat.leaderboard`): `multiplier` (one weighted all-time board) or `separate` (one board per anticheat mode), via `/wd top [mode]` and `/wd resetleaderboard [mode]`. |
+| **Real-player matching** | Not separated. | Not separated. | **Separated**: `matchRealPlayers` / `findJoinableBotsOnly` keep human-vs-human games apart from bot-only games, and bot-only players are excluded from stats boards. |
+| **Anticheat test server** | None. | None. | **A main-menu game** — a separate world to try to cheat and see the Watchdog catch it. |
+| **Experience** | Poor: one anticheat, no way to test a profile against a cheater. | Third-party anticheat, not self-hosted. | **Good**: pick your profile, verify it on the ACTest server, per-player settings that stick. |
 
 ## Features
 
@@ -31,6 +34,18 @@ Solo, Doubles, 3v3v3v3 and 4v4v4v4. Item shop, team upgrades and traps, generato
 ### SkyWars
 
 Solo and Teams, Normal and Insane. Cages, kits, loot tables, refills, Doom/end phases and spectators.
+
+### Duels
+
+Nine 1v1 modes — **Classic, Boxing, NoDebuff, Bridge, Sumo, UHC, Blitz, OP and Fist** — each with its own code-generated arena (ruined courtyard, boxing ring, Nether keep, bridge islands, quartz dojo, grass meadow, mossy courtyard, obsidian temple, wooden yard). Arenas are **pre-baked into map templates at startup**, so a match only copies the world folder instead of rebuilding blocks every game. Matches support bots (with `/duels bots <mode> on|off`), a 5-second countdown, kill/forfeit/void wins, and for Bridge: building, goal scoring and block restoration between rounds. UHC, Blitz and OP duels have **no natural regeneration** (golden apples only). After a match players return to the **Duels lobby** to queue again.
+
+### The Pit
+
+A persistent survival-PvP world (`/pit`): kill players for gold, level up, buy perks, and climb the prestige track. Stats (gold, XP, kills, deaths) persist in a SQLite store; the world is ownership-guarded and generated on first start.
+
+### Friends and parties
+
+`/friend` (alias `/f`): add, accept and remove friends, see who's online, and open a `/f` menu. `/party` (alias `/p`): create, invite, kick and disband parties, with `/pchat` party chat and a party list. `/chat` switches the chat channel.
 
 ### Bots and player counts
 
@@ -211,6 +226,11 @@ Requires OP or `openhypixel.admin`.
 
 Players' stats are persisted per real player in `plugins/OpenHypixel/profiles.yml` (wins, kills, final kills, beds broken, coins, star/level for Bed Wars and SkyWars). `/lb <bw|sw> [stat]` lists the top 10 players of a game by wins or another stat; the Game Menu → Personal Settings book shows the same list. The **lobby leaderboard** (`core.leaderboard-display`, on by default) renders the top of the board next to the lobby spawn as invisible armour stands with holographic names, refreshed every minute. Players who turned real-player matching off (they only play with bots) are excluded, so the board only counts games played against other humans.
 
+The **anticheat leaderboard** (`/wd top [mode]`, `/wd resetleaderboard [mode]`) tracks all-time violations in `plugins/OpenHypixel/watchdog-scores.yml` under two mechanisms at once (`anticheat.leaderboard` selects how it is shown):
+
+- `multiplier` (default) — one merged board: each violation is weighted by the multiplier of the strongest active anticheat mode at the time (vanilla 0×, vanilla-edit 0.3×, nopp 0.35×, hypixel2020 0.7×, hypixel2026 / openhypixel 1×) and summed into a single **total score**.
+- `separate` — one board per anticheat mode; pass the mode to `/wd top <mode>` (and to `/wd resetleaderboard <mode>` to clear just that board).
+
 ### Anticheat commands
 
 Personal settings (every player, `openhypixel.anticheat` required only when `anticheat.require-permission: true`):
@@ -332,6 +352,6 @@ Runtime data in `run/plugins/OpenHypixel/`:
 
 ## Credits and license
 
-OpenHypixel is a fork of [discursion/hypixel2020](https://github.com/discursion/hypixel2020) (MIT License). The original copyright and permission notice is preserved in [LICENSE-MIT](LICENSE-MIT).
+OpenHypixel is a fork of [discursion/hypixel2020](https://github.com/discursion/hypixel2020) (MIT License) and additionally ports the Duels, The Pit, Friend and Party/Social modules from [FSOracle/ProjectLegacy](https://github.com/FSOracle/ProjectLegacy) (MIT License, `Copyright (c) 2026 discursion`). Every ported file carries the upstream copyright header, and the original MIT copyright and permission notice is preserved in [LICENSE-MIT](LICENSE-MIT); see [LICENSE](LICENSE) for how the MIT portions coexist with this project's Unlicense.
 
 This project's own code and documentation are released into the public domain under **The Unlicense** — see [LICENSE](LICENSE). The world files under `maps/` were built by Hypixel's build team and are not covered by these licenses; Hypixel's names, trademarks, map and game designs, Minecraft/Mojang assets and the Paper/Spigot server are excluded as well.
